@@ -14,8 +14,8 @@ Copy everything in the box. Replace the [PLACEHOLDERS] first.
 You are helping me design the data model for my app. I am not a professional developer.
 Read AGENTS.md first.
 
-My app: [ONE OR TWO SENTENCES: WHAT IT DOES AND WHO USES IT]
-My paper sketch has these things in it: [LIST THE BOXES ON YOUR SKETCH, e.g. member, equipment, loan]
+My app: This app helps surveyors record and manage house checklists for properties undergoing residential retrofit works. For my college project, I am considering limiting the checklist to attic insulation, cavity wall insulation (CWI), external wall insulation (EWI) and internal drylining. I want photographs to be required for each insulation measure that applies to a property.
+My paper sketch has these things in it: Scheme Property, House Checklist, Attic Insulation Area, CWI Area (cavity wall insulation), EWI Area (external wall insulation), Internal Drylining (planned; questions still to be defined) and Photograph (planned). One Scheme Property can have several House Checklists. Each House Checklist can contain area records for applicable insulation measures; some measures can have multiple areas, and a measure may be marked Not Applicable. Photographs should be linked to the relevant measure, but I have not yet decided whether each separate area also needs its own photograph.
 
 Interview me about my data. Rules:
 - Ask ONE question at a time and wait for my answer.
