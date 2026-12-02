@@ -3,9 +3,9 @@ import sqlite3
 
 def add_member(name, tags=None):
     if tags is None:
-            tags = []
-    tags.append('new')
-    return {'name': name, 'tags': tags}
+        tags = []
+    tags.append("new")
+    return {"name": name, "tags": tags}
 
 
 def find_member(db_path, name):
