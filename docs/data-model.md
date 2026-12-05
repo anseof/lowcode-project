@@ -1,0 +1,279 @@
+# Data model: House Checklist App
+
+> Revised 5 December 2026 from the 12 November ERD agreed with Dr Lemon (`House_Checklist_ERD_Revised_Lecturer_12Nov2026.pdf`, page 1, "proposed college scope") and the decisions below.
+> The app is modelled on a real residential retrofit inspection process. All data in it is invented: no real homeowners, addresses, Eircodes or client photos.
+
+## The app in one sentence
+
+Surveyors record Pre Works and Post Works inspection checklists for properties in a residential retrofit scheme, with measurements and photographs for each insulation measure, and a Project Manager reviews each checklist and approves it or sends it back.
+
+## Build order
+
+1. **Phase 1 (build and test end to end first):** users and login, Scheme Property, House Checklist with the review workflow, Checklist Measure, Attic Insulation Area, Photograph.
+2. **Phase 2 (same pattern as attic):** Cavity Wall Insulation Area.
+3. **Phase 3 (if time allows):** External Wall Insulation Area, Internal Wall Insulation / Drylining Area.
+
+Two measures done well beats four half-done.
+
+## Entities (the things the app stores)
+
+| Entity | One row means... | Phase |
+|---|---|---|
+| App User | one person who logs in, either a Surveyor or a Project Manager | 1 |
+| Scheme Property | one house in the retrofit scheme, identified by its Property Reference | 1 |
+| House Checklist | one inspection of one property, either Pre Works or Post Works | 1 |
+| Checklist Measure | one of the four measures on one checklist, marked Applicable or Not Applicable | 1 |
+| Attic Insulation Area | one attic space inspected under an applicable attic measure | 1 |
+| Photograph | one photo evidencing one applicable measure on a checklist | 1 |
+| CWI Area | one wall area inspected under an applicable cavity wall measure | 2 |
+| EWI Area | one external elevation inspected under an applicable EWI measure | 3 |
+| Internal Insulation Area | one internal wall area for internal insulation / drylining | 3 |
+
+## Fields
+
+### App User (Phase 1)
+
+| Field | Type | Required? | Rules (constraints) | Example |
+|---|---|---|---|---|
+| user_id | INTEGER | yes | PRIMARY KEY, generated automatically | 1 |
+| user_name | TEXT | yes | NOT NULL | Aoife Test |
+| email | TEXT | yes | NOT NULL, UNIQUE. Used to log in | surveyor1@example.ie |
+| password_hash | TEXT | yes | NOT NULL. Only the hash is stored, never the password | (hash) |
+| staff_id | TEXT | no | UNIQUE if entered | ST-204 |
+| role | TEXT | yes | NOT NULL, CHECK one of: Surveyor, Project Manager | Surveyor |
+
+The Project Manager is also the admin: they add properties and move a property's stage on.
+
+### Scheme Property (Phase 1)
+
+| Field | Type | Required? | Rules (constraints) | Example |
+|---|---|---|---|---|
+| property_reference | TEXT | yes | PRIMARY KEY, must never repeat | HC-0001 |
+| homeowner_name | TEXT | yes | NOT NULL (invented names only) | Mary Testperson |
+| address | TEXT | yes | NOT NULL | 12 Sample Street, Athlone |
+| eircode | TEXT | yes | NOT NULL. Stored in capitals without the space. Standard layout: a 3-character routing key (a letter and two digits, or D6W) then 4 letters/digits. The app tidies what the PM types and checks the layout on save | N37AB12 |
+| project_manager | TEXT | no | optional | Ciaran Byrne |
+| current_stage | TEXT | yes | NOT NULL, DEFAULT 'Pre Works', CHECK one of: Pre Works, Ready for Works, Works in Progress, Works Completed | Pre Works |
+| is_archived | INTEGER | yes | NOT NULL, DEFAULT 0, CHECK 0 or 1. Lets a property leave the active programme without deleting its history (see the delete rule) | 0 |
+
+Surveyors choose a property from a drop-down list. Only the Project Manager enters or edits property details and moves `current_stage` on.
+
+### House Checklist (Phase 1)
+
+| Field | Type | Required? | Rules (constraints) | Example |
+|---|---|---|---|---|
+| checklist_id | INTEGER | yes | PRIMARY KEY, generated automatically | 1 |
+| property_reference | TEXT | yes | NOT NULL, FOREIGN KEY to Scheme Property | HC-0001 |
+| surveyor_id | INTEGER | yes | NOT NULL, FOREIGN KEY to App User | 1 |
+| reviewer_id | INTEGER | no | FOREIGN KEY to App User. Set when a Project Manager approves or returns it | 2 |
+| inspection_type | TEXT | yes | NOT NULL, CHECK one of: Pre Works, Post Works. Set by the app from the property's stage, never typed | Pre Works |
+| survey_date | TEXT | yes | NOT NULL, `YYYY-MM-DD`, recorded automatically when the checklist is started | 2026-11-11 |
+| status | TEXT | yes | NOT NULL, DEFAULT 'Draft', CHECK one of: Draft, Submitted, Approved, Returned | Draft |
+| review_comments | TEXT | no | Required when status is Returned (CHECK) | Photo of attic hatch missing |
+
+Table-level rules:
+- UNIQUE (property_reference, inspection_type): one Pre Works and one Post Works checklist per property.
+- CHECK: if status is Returned, review_comments is not empty.
+- CHECK: if status is Approved or Returned, reviewer_id is not NULL.
+
+### Checklist Measure (Phase 1)
+
+| Field | Type | Required? | Rules (constraints) | Example |
+|---|---|---|---|---|
+| checklist_measure_id | INTEGER | yes | PRIMARY KEY | 1 |
+| checklist_id | INTEGER | yes | NOT NULL, FOREIGN KEY to House Checklist | 1 |
+| measure | TEXT | yes | NOT NULL, CHECK one of: Attic Insulation, Cavity Wall Insulation, External Wall Insulation, Internal Wall Insulation | Attic Insulation |
+| applicability | TEXT | yes | NOT NULL, DEFAULT 'Not Assessed', CHECK one of: Not Assessed, Applicable, Not Applicable | Applicable |
+
+Table-level rule: UNIQUE (checklist_id, measure). All four rows are created automatically when a checklist is started, so a missing row never means "not considered".
+
+### Attic Insulation Area (Phase 1)
+
+| Field | Type | Required? | Rules (constraints) | Example |
+|---|---|---|---|---|
+| attic_area_id | INTEGER | yes | PRIMARY KEY | 1 |
+| checklist_measure_id | INTEGER | yes | NOT NULL, FOREIGN KEY to Checklist Measure | 1 |
+| area_name | TEXT | yes | NOT NULL | Main attic |
+| attic_insulation_m2 | REAL | yes | NOT NULL, CHECK > 0 | 48.5 |
+| existing_attic_depth_mm | INTEGER | yes | NOT NULL, CHECK >= 0 | 100 |
+| roof_vents_required | INTEGER | yes | NOT NULL, CHECK 0 or 1 (No/Yes) | 1 |
+| soffit_vents_required | INTEGER | yes | NOT NULL, CHECK 0 or 1 | 0 |
+| sloping_ceiling_insulation_m2 | REAL | no | CHECK >= 0 if entered | 6.0 |
+| tiles_to_be_lifted | INTEGER | yes | NOT NULL, CHECK 0 or 1 | 0 |
+| flat_roof_insulation_m2 | REAL | no | CHECK >= 0 if entered | |
+| attic_hatch_to_be_cut | INTEGER | yes | NOT NULL, CHECK 0 or 1 | 1 |
+| attic_notes | TEXT | no | | Hatch too small for access |
+
+### Photograph (Phase 1)
+
+| Field | Type | Required? | Rules (constraints) | Example |
+|---|---|---|---|---|
+| photograph_id | INTEGER | yes | PRIMARY KEY | 1 |
+| checklist_measure_id | INTEGER | yes | NOT NULL, FOREIGN KEY to Checklist Measure | 1 |
+| file_location | TEXT | yes | NOT NULL, UNIQUE. Path of the stored image file | photos/HC-0001/1/attic-1.jpg |
+| area_label | TEXT | no | optional free text, e.g. which attic space | Main attic |
+| photo_caption | TEXT | no | | Existing insulation depth |
+| uploaded_at | TEXT | yes | NOT NULL, ISO timestamp set automatically | 2026-11-11T10:42:00Z |
+
+Photos link to the measure, not to a single area. Linking to an individual area is optional, through `area_label`.
+
+### CWI Area (Phase 2, same pattern as attic)
+
+`cwi_area_id` PK · `checklist_measure_id` FK NOT NULL · `area_name` NOT NULL · `cavity_insulation_m2` REAL NOT NULL > 0 · `cavity_depth_mm` INTEGER NOT NULL >= 0 · `cavity_core_vents_required`, `cavity_vent_covers_required`, `cavity_mechanical_fans_required` INTEGER NOT NULL 0/1 · `cavity_notes` TEXT
+
+### EWI Area (Phase 3)
+
+`ewi_area_id` PK · `checklist_measure_id` FK NOT NULL · `area_name` NOT NULL · `external_insulation_m2` REAL NOT NULL > 0 · `existing_external_wall_finish` TEXT NOT NULL, CHECK one of: Pebbledash, Render, Brick, Stone, Other · `other_external_wall_finish` TEXT, required when finish is Other (CHECK) · `external_core_vents_required` INTEGER NOT NULL 0/1 · `external_insulation_notes` TEXT
+
+### Internal Insulation Area (Phase 3)
+
+`internal_area_id` PK · `checklist_measure_id` FK NOT NULL · `area_name` NOT NULL · `internal_insulation_m2` REAL NOT NULL > 0 · `internal_core_vents_required`, `internal_vent_covers_required`, `internal_mechanical_fans_required` INTEGER NOT NULL 0/1 · `internal_insulation_notes` TEXT
+
+## Business rules (enforced in the app, each with a test)
+
+1. **Inspection type comes from the property's stage.** Stage Pre Works gives a Pre Works checklist. Stage Works Completed gives a Post Works checklist. At Ready for Works or Works in Progress, starting a checklist is refused.
+2. Only a Project Manager can add a property or move its stage on.
+3. Only a Surveyor can start, edit and submit a checklist, and only while it is Draft or Returned.
+4. A checklist can be saved as Draft with sections incomplete.
+5. **Submit** (Draft or Returned to Submitted) is refused unless every measure is marked Applicable or Not Applicable, and every Applicable measure has at least one photograph.
+6. Areas can only be added under a measure that is Applicable, and only of the matching type (attic areas under Attic Insulation).
+7. Only a Project Manager can **Approve** or **Return** a Submitted checklist. Returning needs a comment. A Returned checklist goes back to the surveyor to fix and resubmit, not a new checklist.
+8. An Approved checklist cannot be edited.
+
+## Relationships
+
+- One Scheme Property has zero to many House Checklists (at most one of each inspection type). Each House Checklist belongs to exactly one property.
+- One App User (Surveyor) carries out zero to many House Checklists. Each checklist has exactly one surveyor.
+- One App User (Project Manager) reviews zero to many House Checklists. Each checklist has zero or one reviewer.
+- One House Checklist has exactly four Checklist Measures, one per measure.
+- One Checklist Measure has zero to many areas of its own type, and zero to many Photographs.
+
+## The delete rule (my decision, with my reason)
+
+If someone deletes a Scheme Property that still has House Checklists:
+
+- [x] **RESTRICT**: block the delete. The Scheme Property stays until its House Checklists are dealt with.
+- [ ] **CASCADE**: delete the House Checklists too, silently.
+- [ ] **SET NULL**: keep the House Checklists but empty their link.
+
+**I chose:** RESTRICT
+
+**Because:** The House Checklists hold important inspection records, including measurements, surveyor findings and photographic evidence of each property's condition before and after retrofit works. Deleting a property and everything attached to it could permanently lose information needed for quality assurance, reporting or resolving issues later. Project managers, surveyors and administrators would be concerned if these records were accidentally deleted. Keeping the checklists without a link to the property would also make it hard to tell which property an inspection related to. Instead, properties that are no longer part of the active programme can be marked Inactive or Archived, which keeps the inspection history.
+
+The same RESTRICT rule applies to App User → House Checklist, House Checklist → Checklist Measure, and Checklist Measure → areas and photographs.
+
+## Diagram
+
+```mermaid
+erDiagram
+    APP_USER ||--o{ HOUSE_CHECKLIST : "carries out"
+    APP_USER |o--o{ HOUSE_CHECKLIST : "reviews"
+    SCHEME_PROPERTY ||--o{ HOUSE_CHECKLIST : "has"
+    HOUSE_CHECKLIST ||--|{ CHECKLIST_MEASURE : "records"
+    CHECKLIST_MEASURE ||--o{ ATTIC_INSULATION_AREA : "has"
+    CHECKLIST_MEASURE ||--o{ PHOTOGRAPH : "evidenced by"
+    CHECKLIST_MEASURE ||--o{ CWI_AREA : "has (phase 2)"
+    CHECKLIST_MEASURE ||--o{ EWI_AREA : "has (phase 3)"
+    CHECKLIST_MEASURE ||--o{ INTERNAL_INSULATION_AREA : "has (phase 3)"
+    APP_USER {
+        int user_id PK
+        text user_name
+        text email
+        text password_hash
+        text staff_id
+        text role
+    }
+    SCHEME_PROPERTY {
+        text property_reference PK
+        text homeowner_name
+        text address
+        text eircode
+        text project_manager
+        text current_stage
+        int is_archived
+    }
+    HOUSE_CHECKLIST {
+        int checklist_id PK
+        text property_reference FK
+        int surveyor_id FK
+        int reviewer_id FK
+        text inspection_type
+        text survey_date
+        text status
+        text review_comments
+    }
+    CHECKLIST_MEASURE {
+        int checklist_measure_id PK
+        int checklist_id FK
+        text measure
+        text applicability
+    }
+    ATTIC_INSULATION_AREA {
+        int attic_area_id PK
+        int checklist_measure_id FK
+        text area_name
+        real attic_insulation_m2
+        int existing_attic_depth_mm
+        int roof_vents_required
+        int soffit_vents_required
+        real sloping_ceiling_insulation_m2
+        int tiles_to_be_lifted
+        real flat_roof_insulation_m2
+        int attic_hatch_to_be_cut
+        text attic_notes
+    }
+    PHOTOGRAPH {
+        int photograph_id PK
+        int checklist_measure_id FK
+        text file_location
+        text area_label
+        text photo_caption
+        text uploaded_at
+    }
+    CWI_AREA {
+        int cwi_area_id PK
+        int checklist_measure_id FK
+    }
+    EWI_AREA {
+        int ewi_area_id PK
+        int checklist_measure_id FK
+    }
+    INTERNAL_INSULATION_AREA {
+        int internal_area_id PK
+        int checklist_measure_id FK
+    }
+```
+
+## Decisions made (5 December 2026)
+
+| Question | Decision |
+|---|---|
+| How is Inspection Type set? | From the property's current stage (business rule 1) |
+| Who moves the stage on? | The Project Manager, by hand |
+| More than one Pre or Post Works checklist per property? | No. One of each; a Returned checklist is fixed and resubmitted |
+| Eircode check | Standard layout, stored in capitals without the space |
+| Checklist Measure rows | All four created automatically when a checklist starts |
+| Yes/No fields | Stored as 0/1 |
+| External wall finish | Pebbledash, Render, Brick, Stone or Other (Other needs a description) |
+| Users and roles | Surveyor and Project Manager; the users table is the login |
+| Review workflow | Draft → Submitted → Approved, or Returned → resubmitted |
+| Photos | Linked to the measure; at least one per Applicable measure before submit |
+| Data | Invented only, modelled on a real process |
+
+## Design decisions and trade-offs
+
+**Area tables hang off Checklist Measure, not House Checklist.** An attic area belongs to the attic measure, so the chain is Property → Checklist → Measure → Area, and every table has exactly one parent. This also means an area can't exist under a measure marked Not Applicable without the app noticing.
+
+**Photographs belong to Checklist Measure, with a text label for the area (built).** My original ERD had an "Area Reference" on each photo, but that would have to point into any one of four area tables, and a foreign key can only point at one table. So a photo links to its measure by a real foreign key, and `area_label` is short free text naming the area. This matches the rule of at least one photo per applicable measure, with area-level photos optional.
+
+**The alternative I didn't build: one Insulation Area table.** I could have merged the four area tables into a single Insulation Area table holding measure, area name, m² and notes, with the measure-specific fields (attic depth, cavity depth, wall finish and so on) as optional columns. A photo could then point at an exact area with a proper foreign key. The cost is a wide table where most columns are empty on any given row, and NOT NULL rules that can't be applied to measure-specific fields without CHECKs that depend on the measure. I chose separate tables plus a text label because the required fields per measure stay enforced by the database. With hindsight, if area-level photo evidence turns out to matter for quality assurance, the merged table would be the better design.
+
+## Out of scope
+
+Page 2 of the ERD ("wider scope"): General Checklist, Heat Pump, Rooms, Radiators, Mechanical Fans, Ventilation, Surveyor Notes/Actions. Not built for the course.
+
+## What I changed after testing
+
+| Date | What I changed | Why (what testing showed me) |
+|---|---|---|
+| (not yet tested) | | |
