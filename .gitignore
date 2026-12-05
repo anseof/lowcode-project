@@ -1,2 +1,30 @@
+# Python and tool caches
 .venv/
 __pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Secrets and local data
+.env
+*.db
+instance/
+
+# Lecturer course materials (not mine to publish)
+*Facilitator_Key*
+*Solution_Sheet*
+*Reference_*
+Lesson Plan.md
+Demo Script*.md
+*Student_Brief*
+*Directed Learning*
+*Course Guide*
+*The_Stack_Handout*
+*.pptx
+Session_07_*.pdf
+S05 - Lab Guide*.pdf
+Week 5/CA2 Data Layer Kit/
+
+# Junk
+*.zip
+Week 1/app copy.py
