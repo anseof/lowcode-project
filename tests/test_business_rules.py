@@ -1,0 +1,254 @@
+"""Tests for the business rules in docs/data-model.md (numbered as there).
+
+These rules need more than one row to check, so db.py enforces them and
+raises db.RuleError with a message the app can show to the user.
+
+Run from the top folder of the project:
+    Windows:  python -m unittest -v
+    Mac:      python3 -m unittest -v
+"""
+import unittest
+
+import db
+from tests.support import GOOD_ATTIC, DatabaseTestCase
+
+
+class TestEircodeTidying(unittest.TestCase):
+    def test_tidied_to_capitals_without_space(self):
+        self.assertEqual(db.normalise_eircode(" n37 ab12 "), "N37AB12")
+        self.assertEqual(db.normalise_eircode("d6w xy12"), "D6WXY12")
+
+    def test_wrong_layout_refused(self):
+        for bad in ("", "N37", "37NAB12", "N37-AB12", "N37AB123"):
+            with self.subTest(eircode=bad), self.assertRaises(db.RuleError):
+                db.normalise_eircode(bad)
+
+
+
+class TestRule1InspectionTypeFromStage(DatabaseTestCase):
+    def test_pre_works_stage_gives_pre_works_checklist(self):
+        checklist = self.start()
+        self.assertEqual(db.get_checklist(checklist, db_path=self.db_path)["inspection_type"], "Pre Works")
+
+    def test_works_completed_stage_gives_post_works_checklist(self):
+        self.start()
+        db.set_property_stage(self.pm, self.ref, "Works Completed", db_path=self.db_path)
+        post = self.start()
+        self.assertEqual(db.get_checklist(post, db_path=self.db_path)["inspection_type"], "Post Works")
+
+    def test_middle_stages_refused(self):
+        for stage in ("Ready for Works", "Works in Progress"):
+            with self.subTest(stage=stage):
+                db.set_property_stage(self.pm, self.ref, stage, db_path=self.db_path)
+                with self.assertRaises(db.RuleError):
+                    self.start()
+
+    def test_second_checklist_of_same_type_refused(self):
+        self.start()
+        with self.assertRaises(db.RuleError) as caught:
+            self.start()
+        self.assertIn("already has a Pre Works checklist", str(caught.exception))
+
+    def test_archived_property_refused(self):
+        db.archive_property(self.pm, self.ref, db_path=self.db_path)
+        with self.assertRaises(db.RuleError):
+            self.start()
+
+    def test_four_measures_created_not_assessed(self):
+        checklist = self.start()
+        measures = db.list_measures(checklist, db_path=self.db_path)
+        self.assertEqual([m["measure"] for m in measures], list(db.MEASURES))
+        self.assertTrue(all(m["applicability"] == "Not Assessed" for m in measures))
+
+    def test_new_checklist_is_draft_dated_today(self):
+        checklist = db.get_checklist(self.start(), db_path=self.db_path)
+        self.assertEqual(checklist["status"], "Draft")
+        self.assertRegex(checklist["survey_date"], r"^\d{4}-\d{2}-\d{2}$")
+
+
+class TestRule2OnlyProjectManagerManagesProperties(DatabaseTestCase):
+    def test_eircode_stored_tidied(self):
+        self.assertEqual(db.get_property(self.ref, db_path=self.db_path)["eircode"], "N37AB12")
+
+    def test_new_property_starts_at_pre_works(self):
+        self.assertEqual(db.get_property(self.ref, db_path=self.db_path)["current_stage"], "Pre Works")
+
+    def test_surveyor_cannot_add_property(self):
+        with self.assertRaises(db.RuleError):
+            db.add_property(self.surveyor, "HC-0002", "A Person", "1 Road", "D02XY45", db_path=self.db_path)
+
+    def test_surveyor_cannot_move_stage(self):
+        with self.assertRaises(db.RuleError):
+            db.set_property_stage(self.surveyor, self.ref, "Works Completed", db_path=self.db_path)
+        self.assertEqual(db.get_property(self.ref, db_path=self.db_path)["current_stage"], "Pre Works")
+
+    def test_bad_eircode_refused_with_friendly_message(self):
+        with self.assertRaises(db.RuleError):
+            db.add_property(self.pm, "HC-0002", "A Person", "1 Road", "12345", db_path=self.db_path)
+
+
+class TestRule3OnlySurveyorEdits(DatabaseTestCase):
+    def test_project_manager_cannot_start_checklist(self):
+        with self.assertRaises(db.RuleError):
+            db.start_checklist(self.pm, self.ref, db_path=self.db_path)
+
+    def test_another_surveyor_cannot_edit(self):
+        other = db.add_user("Other Surveyor", "s2@example.ie", "h", db.SURVEYOR, db_path=self.db_path)
+        checklist = self.start()
+        with self.assertRaises(db.RuleError):
+            db.set_applicability(other, self.measure_id(checklist), "Applicable", db_path=self.db_path)
+
+    def test_submitted_checklist_cannot_be_edited(self):
+        checklist = self.ready_to_submit()
+        db.submit_checklist(self.surveyor, checklist, db_path=self.db_path)
+        with self.assertRaises(db.RuleError):
+            db.add_attic_area(self.surveyor, self.measure_id(checklist), db_path=self.db_path, **GOOD_ATTIC)
+
+
+class TestRule4DraftCanBeIncomplete(DatabaseTestCase):
+    def test_draft_saved_with_measures_unmarked(self):
+        checklist = self.start()
+        db.set_applicability(self.surveyor, self.measure_id(checklist), "Applicable", db_path=self.db_path)
+        self.assertEqual(db.get_checklist(checklist, db_path=self.db_path)["status"], "Draft")
+
+
+class TestRule5SubmitRule(DatabaseTestCase):
+    def test_refused_while_a_measure_is_not_assessed(self):
+        checklist = self.start()
+        self.make_attic_applicable(checklist)
+        with self.assertRaises(db.RuleError) as caught:
+            db.submit_checklist(self.surveyor, checklist, db_path=self.db_path)
+        self.assertIn("Cavity Wall Insulation", str(caught.exception))
+
+    def test_refused_when_applicable_measure_has_no_photo(self):
+        checklist = self.start()
+        for measure in db.list_measures(checklist, db_path=self.db_path):
+            db.set_applicability(self.surveyor, measure["checklist_measure_id"], "Applicable",
+                                 db_path=self.db_path)
+        with self.assertRaises(db.RuleError) as caught:
+            db.submit_checklist(self.surveyor, checklist, db_path=self.db_path)
+        self.assertIn("photo", str(caught.exception))
+
+    def test_submitted_when_complete(self):
+        checklist = self.ready_to_submit()
+        self.assertTrue(db.submit_checklist(self.surveyor, checklist, db_path=self.db_path))
+        self.assertEqual(db.get_checklist(checklist, db_path=self.db_path)["status"], "Submitted")
+
+    def test_all_not_applicable_needs_no_photos(self):
+        checklist = self.start()
+        for measure in db.list_measures(checklist, db_path=self.db_path):
+            db.set_applicability(self.surveyor, measure["checklist_measure_id"], "Not Applicable",
+                                 db_path=self.db_path)
+        self.assertTrue(db.submit_checklist(self.surveyor, checklist, db_path=self.db_path))
+
+
+class TestRule6AreasOnlyUnderMatchingApplicableMeasure(DatabaseTestCase):
+    def test_attic_area_refused_when_not_applicable(self):
+        checklist = self.start()
+        attic = self.measure_id(checklist)
+        db.set_applicability(self.surveyor, attic, "Not Applicable", db_path=self.db_path)
+        with self.assertRaises(db.RuleError):
+            db.add_attic_area(self.surveyor, attic, db_path=self.db_path, **GOOD_ATTIC)
+
+    def test_attic_area_refused_under_another_measure(self):
+        checklist = self.start()
+        cavity = self.measure_id(checklist, "Cavity Wall Insulation")
+        db.set_applicability(self.surveyor, cavity, "Applicable", db_path=self.db_path)
+        with self.assertRaises(db.RuleError):
+            db.add_attic_area(self.surveyor, cavity, db_path=self.db_path, **GOOD_ATTIC)
+
+    def test_several_attic_areas_allowed(self):
+        checklist = self.start()
+        attic = self.make_attic_applicable(checklist)
+        db.add_attic_area(self.surveyor, attic, db_path=self.db_path, **GOOD_ATTIC)
+        db.add_attic_area(self.surveyor, attic, db_path=self.db_path, **{**GOOD_ATTIC, "area_name": "Rear return"})
+        self.assertEqual(len(db.list_attic_areas(attic, db_path=self.db_path)), 2)
+
+    def test_photo_refused_on_not_applicable_measure(self):
+        checklist = self.start()
+        attic = self.measure_id(checklist)
+        with self.assertRaises(db.RuleError):
+            db.add_photograph(self.surveyor, attic, "photos/a.jpg", db_path=self.db_path)
+
+    def test_cannot_mark_not_applicable_while_areas_exist(self):
+        checklist = self.start()
+        attic = self.make_attic_applicable(checklist)
+        db.add_attic_area(self.surveyor, attic, db_path=self.db_path, **GOOD_ATTIC)
+        with self.assertRaises(db.RuleError):
+            db.set_applicability(self.surveyor, attic, "Not Applicable", db_path=self.db_path)
+
+    def test_attic_area_can_be_updated_and_deleted(self):
+        checklist = self.start()
+        attic = self.make_attic_applicable(checklist)
+        area = db.add_attic_area(self.surveyor, attic, db_path=self.db_path, **GOOD_ATTIC)
+        db.update_attic_area(self.surveyor, area, db_path=self.db_path,
+                             **{**GOOD_ATTIC, "attic_insulation_m2": 52.0})
+        self.assertEqual(db.get_attic_area(area, db_path=self.db_path)["attic_insulation_m2"], 52.0)
+        self.assertTrue(db.delete_attic_area(self.surveyor, area, db_path=self.db_path))
+
+
+class TestRule7Review(DatabaseTestCase):
+    def submitted(self):
+        checklist = self.ready_to_submit()
+        db.submit_checklist(self.surveyor, checklist, db_path=self.db_path)
+        return checklist
+
+    def test_project_manager_approves(self):
+        checklist = self.submitted()
+        self.assertTrue(db.approve_checklist(self.pm, checklist, db_path=self.db_path))
+        row = db.get_checklist(checklist, db_path=self.db_path)
+        self.assertEqual((row["status"], row["reviewer_id"]), ("Approved", self.pm))
+
+    def test_surveyor_cannot_approve(self):
+        checklist = self.submitted()
+        with self.assertRaises(db.RuleError):
+            db.approve_checklist(self.surveyor, checklist, db_path=self.db_path)
+
+    def test_draft_cannot_be_approved(self):
+        checklist = self.start()
+        with self.assertRaises(db.RuleError):
+            db.approve_checklist(self.pm, checklist, db_path=self.db_path)
+
+    def test_return_needs_a_comment(self):
+        checklist = self.submitted()
+        with self.assertRaises(db.RuleError):
+            db.return_checklist(self.pm, checklist, "   ", db_path=self.db_path)
+
+    def test_returned_checklist_fixed_and_resubmitted(self):
+        checklist = self.submitted()
+        db.return_checklist(self.pm, checklist, "Photo of attic hatch missing", db_path=self.db_path)
+        db.add_photograph(self.surveyor, self.measure_id(checklist), "photos/HC-0001/1/hatch.jpg",
+                          photo_caption="Attic hatch", db_path=self.db_path)
+        self.assertTrue(db.submit_checklist(self.surveyor, checklist, db_path=self.db_path))
+        self.assertEqual(db.get_checklist(checklist, db_path=self.db_path)["status"], "Submitted")
+        self.assertEqual(len(db.list_checklists(db_path=self.db_path)), 1, "same checklist, not a new one")
+
+    def test_review_queue_lists_submitted_only(self):
+        checklist = self.submitted()
+        queue = db.list_checklists(status="Submitted", db_path=self.db_path)
+        self.assertEqual([c["checklist_id"] for c in queue], [checklist])
+        self.assertEqual(db.list_checklists(status="Approved", db_path=self.db_path), [])
+
+
+class TestRule8ApprovedIsLocked(DatabaseTestCase):
+    def test_approved_checklist_cannot_be_changed(self):
+        checklist = self.ready_to_submit()
+        db.submit_checklist(self.surveyor, checklist, db_path=self.db_path)
+        db.approve_checklist(self.pm, checklist, db_path=self.db_path)
+        attic = self.measure_id(checklist)
+        area = db.list_attic_areas(attic, db_path=self.db_path)[0]["attic_area_id"]
+        attempts = {
+            "add area": lambda: db.add_attic_area(self.surveyor, attic, db_path=self.db_path, **GOOD_ATTIC),
+            "edit area": lambda: db.update_attic_area(self.surveyor, area, db_path=self.db_path, **GOOD_ATTIC),
+            "delete area": lambda: db.delete_attic_area(self.surveyor, area, db_path=self.db_path),
+            "add photo": lambda: db.add_photograph(self.surveyor, attic, "photos/late.jpg", db_path=self.db_path),
+            "change measure": lambda: db.set_applicability(self.surveyor, attic, "Applicable", db_path=self.db_path),
+            "resubmit": lambda: db.submit_checklist(self.surveyor, checklist, db_path=self.db_path),
+        }
+        for name, attempt in attempts.items():
+            with self.subTest(attempt=name), self.assertRaises(db.RuleError):
+                attempt()
+
+
+if __name__ == "__main__":
+    unittest.main()
