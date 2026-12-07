@@ -1,0 +1,299 @@
+"""Prove-it tests for the DATABASE rules in schema/001_initial.sql.
+
+Each test tries to put BAD data in and checks the database REJECTS it.
+Rows are inserted directly with SQL so the test hits the database rule,
+not a check in db.py.
+
+Run from the top folder of the project:
+    Windows:  python -m unittest -v
+    Mac:      python3 -m unittest -v
+"""
+import sqlite3
+import unittest
+
+import db
+from tests.support import GOOD_ATTIC, DatabaseTestCase
+
+
+class TestUniqueRules(DatabaseTestCase):
+    def test_duplicate_email_rejected(self):
+        with self.assertRaises(sqlite3.IntegrityError) as caught:
+            db.add_user("Someone Else", "surveyor1@example.ie", "h", db.SURVEYOR, db_path=self.db_path)
+        self.assertIn("UNIQUE", str(caught.exception))
+
+    def test_duplicate_staff_id_rejected(self):
+        with self.assertRaises(sqlite3.IntegrityError):
+            db.add_user("Other", "other@example.ie", "h", db.SURVEYOR, staff_id="ST-204",
+                        db_path=self.db_path)
+
+    def test_missing_staff_id_allowed_more_than_once(self):
+        db.add_user("Pat One", "p1@example.ie", "h", db.SURVEYOR, db_path=self.db_path)
+        db.add_user("Pat Two", "p2@example.ie", "h", db.SURVEYOR, db_path=self.db_path)
+
+    def test_duplicate_property_reference_rejected(self):
+        with closing_conn(self) as conn, self.assertRaises(sqlite3.IntegrityError):
+            conn.execute("INSERT INTO scheme_property (property_reference, homeowner_name, address, eircode) "
+                         "VALUES ('HC-0001', 'Another Person', '1 Test Road', 'D02XY45')")
+
+    def test_second_pre_works_checklist_rejected(self):
+        self.start()
+        with closing_conn(self) as conn, self.assertRaises(sqlite3.IntegrityError) as caught:
+            conn.execute("INSERT INTO house_checklist (property_reference, surveyor_id, inspection_type) "
+                         "VALUES (?, ?, 'Pre Works')", (self.ref, self.surveyor))
+        self.assertIn("UNIQUE", str(caught.exception))
+
+    def test_same_measure_twice_on_one_checklist_rejected(self):
+        checklist = self.start()
+        with closing_conn(self) as conn, self.assertRaises(sqlite3.IntegrityError):
+            conn.execute("INSERT INTO checklist_measure (checklist_id, measure) "
+                         "VALUES (?, 'Attic Insulation')", (checklist,))
+
+    def test_same_photo_file_twice_rejected(self):
+        checklist = self.start()
+        attic = self.make_attic_applicable(checklist)
+        db.add_photograph(self.surveyor, attic, "photos/a.jpg", db_path=self.db_path)
+        with self.assertRaises(sqlite3.IntegrityError):
+            db.add_photograph(self.surveyor, attic, "photos/a.jpg", db_path=self.db_path)
+
+
+class TestCheckRules(DatabaseTestCase):
+    def assert_check_fails(self, sql, params=()):
+        with closing_conn(self) as conn, self.assertRaises(sqlite3.IntegrityError) as caught:
+            conn.execute(sql, params)
+        self.assertIn("CHECK", str(caught.exception))
+
+    def test_unknown_role_rejected(self):
+        with self.assertRaises(sqlite3.IntegrityError):
+            db.add_user("X", "x@example.ie", "h", "Admin", db_path=self.db_path)
+
+    def test_bad_eircode_layout_rejected(self):
+        for bad in ("N37 AB12", "n37ab12", "37NAB12", "N37AB1", "N37AB123"):
+            with self.subTest(eircode=bad):
+                self.assert_check_fails(
+                    "INSERT INTO scheme_property (property_reference, homeowner_name, address, eircode) "
+                    "VALUES ('HC-0099', 'A Person', '1 Road', ?)", (bad,))
+
+    def test_d6w_eircode_accepted(self):
+        with closing_conn(self) as conn:
+            conn.execute("INSERT INTO scheme_property (property_reference, homeowner_name, address, eircode) "
+                         "VALUES ('HC-0002', 'A Person', '1 Road', 'D6WXY12')")
+
+    def test_unknown_stage_rejected(self):
+        self.assert_check_fails("UPDATE scheme_property SET current_stage = 'Finished'")
+
+    def test_unknown_status_rejected(self):
+        checklist = self.start()
+        self.assert_check_fails("UPDATE house_checklist SET status = 'Done' WHERE checklist_id = ?",
+                                (checklist,))
+
+    def test_unknown_inspection_type_rejected(self):
+        self.assert_check_fails(
+            "INSERT INTO house_checklist (property_reference, surveyor_id, inspection_type) "
+            "VALUES (?, ?, 'Mid Works')", (self.ref, self.surveyor))
+
+    def test_survey_date_must_be_yyyy_mm_dd(self):
+        self.assert_check_fails(
+            "INSERT INTO house_checklist (property_reference, surveyor_id, inspection_type, survey_date) "
+            "VALUES (?, ?, 'Pre Works', '11/11/2026')", (self.ref, self.surveyor))
+
+    def test_returned_without_comment_rejected(self):
+        checklist = self.start()
+        self.assert_check_fails(
+            "UPDATE house_checklist SET status = 'Returned', reviewer_id = ?, review_comments = '  ' "
+            "WHERE checklist_id = ?", (self.pm, checklist))
+
+    def test_approved_without_reviewer_rejected(self):
+        checklist = self.start()
+        self.assert_check_fails("UPDATE house_checklist SET status = 'Approved' WHERE checklist_id = ?",
+                                (checklist,))
+
+    def test_unknown_measure_rejected(self):
+        checklist = self.start()
+        self.assert_check_fails("INSERT INTO checklist_measure (checklist_id, measure) VALUES (?, 'Solar PV')",
+                                (checklist,))
+
+    def test_unknown_applicability_rejected(self):
+        checklist = self.start()
+        self.assert_check_fails("UPDATE checklist_measure SET applicability = 'Maybe' WHERE checklist_id = ?",
+                                (checklist,))
+
+    def test_attic_measurements_must_be_sensible(self):
+        checklist = self.start()
+        attic = self.make_attic_applicable(checklist)
+        bad_values = {
+            "attic_insulation_m2": 0,
+            "existing_attic_depth_mm": -10,
+            "roof_vents_required": 2,
+            "sloping_ceiling_insulation_m2": -1,
+            "flat_roof_insulation_m2": -0.5,
+            "attic_hatch_to_be_cut": 3,
+        }
+        for field, value in bad_values.items():
+            with self.subTest(field=field):
+                with self.assertRaises(sqlite3.IntegrityError) as caught:
+                    db.add_attic_area(self.surveyor, attic, db_path=self.db_path,
+                                      **{**GOOD_ATTIC, field: value})
+                self.assertIn("CHECK", str(caught.exception))
+
+    def test_archived_flag_only_zero_or_one(self):
+        self.assert_check_fails("UPDATE scheme_property SET is_archived = 2")
+
+
+class TestNotNullRules(DatabaseTestCase):
+    def test_missing_user_name_rejected(self):
+        with self.assertRaises(sqlite3.IntegrityError) as caught:
+            db.add_user(None, "noname@example.ie", "h", db.SURVEYOR, db_path=self.db_path)
+        self.assertIn("NOT NULL", str(caught.exception))
+
+    def test_missing_password_hash_rejected(self):
+        with self.assertRaises(sqlite3.IntegrityError):
+            db.add_user("No Hash", "nohash@example.ie", None, db.SURVEYOR, db_path=self.db_path)
+
+    def test_missing_homeowner_name_rejected(self):
+        with self.assertRaises(sqlite3.IntegrityError) as caught:
+            db.add_property(self.pm, "HC-0003", None, "1 Road", "N37AB12", db_path=self.db_path)
+        self.assertIn("NOT NULL", str(caught.exception))
+
+    def test_missing_property_reference_rejected(self):
+        with closing_conn(self) as conn, self.assertRaises(sqlite3.IntegrityError):
+            conn.execute("INSERT INTO scheme_property (property_reference, homeowner_name, address, eircode) "
+                         "VALUES (NULL, 'A Person', '1 Road', 'N37AB12')")
+
+    def test_missing_attic_required_field_rejected(self):
+        checklist = self.start()
+        attic = self.make_attic_applicable(checklist)
+        for field in ("area_name", "attic_insulation_m2", "existing_attic_depth_mm",
+                      "roof_vents_required", "soffit_vents_required", "tiles_to_be_lifted",
+                      "attic_hatch_to_be_cut"):
+            with self.subTest(field=field):
+                values = {k: v for k, v in GOOD_ATTIC.items() if k != field}
+                with self.assertRaises(sqlite3.IntegrityError) as caught:
+                    db.add_attic_area(self.surveyor, attic, db_path=self.db_path, **values)
+                self.assertIn("NOT NULL", str(caught.exception))
+
+    def test_optional_attic_fields_can_be_left_empty(self):
+        checklist = self.start()
+        attic = self.make_attic_applicable(checklist)
+        area = db.add_attic_area(self.surveyor, attic, db_path=self.db_path, **GOOD_ATTIC)
+        row = db.get_attic_area(area, db_path=self.db_path)
+        self.assertIsNone(row["sloping_ceiling_insulation_m2"])
+        self.assertIsNone(row["flat_roof_insulation_m2"])
+
+
+class TestForeignKeys(DatabaseTestCase):
+    def test_checklist_for_missing_property_rejected(self):
+        with closing_conn(self) as conn, self.assertRaises(sqlite3.IntegrityError) as caught:
+            conn.execute("INSERT INTO house_checklist (property_reference, surveyor_id, inspection_type) "
+                         "VALUES ('HC-9999', ?, 'Pre Works')", (self.surveyor,))
+        self.assertIn("FOREIGN KEY", str(caught.exception))
+
+    def test_checklist_for_missing_surveyor_rejected(self):
+        with closing_conn(self) as conn, self.assertRaises(sqlite3.IntegrityError):
+            conn.execute("INSERT INTO house_checklist (property_reference, surveyor_id, inspection_type) "
+                         "VALUES (?, 999, 'Pre Works')", (self.ref,))
+
+    def test_measure_for_missing_checklist_rejected(self):
+        with closing_conn(self) as conn, self.assertRaises(sqlite3.IntegrityError):
+            conn.execute("INSERT INTO checklist_measure (checklist_id, measure) VALUES (999, 'Attic Insulation')")
+
+    def test_attic_area_for_missing_measure_rejected(self):
+        with closing_conn(self) as conn, self.assertRaises(sqlite3.IntegrityError):
+            conn.execute("INSERT INTO attic_insulation_area (checklist_measure_id, area_name, attic_insulation_m2, "
+                         "existing_attic_depth_mm, roof_vents_required, soffit_vents_required, "
+                         "tiles_to_be_lifted, attic_hatch_to_be_cut) VALUES (999, 'X', 10, 0, 0, 0, 0, 0)")
+
+    def test_photo_for_missing_measure_rejected(self):
+        with closing_conn(self) as conn, self.assertRaises(sqlite3.IntegrityError):
+            conn.execute("INSERT INTO photograph (checklist_measure_id, file_location) VALUES (999, 'x.jpg')")
+
+    def test_orphan_gets_in_when_pragma_is_missing(self):
+        """Documents the trap: a plain connection does NOT enforce foreign keys."""
+        conn = sqlite3.connect(self.db_path)  # no PRAGMA foreign_keys = ON
+        conn.execute("INSERT INTO photograph (checklist_measure_id, file_location) VALUES (999, 'x.jpg')")
+        conn.commit()
+        orphans = conn.execute("PRAGMA foreign_key_check").fetchall()
+        conn.close()
+        self.assertEqual(len(orphans), 1)
+
+
+class TestDeleteRuleRestrict(DatabaseTestCase):
+    def test_property_with_checklist_cannot_be_deleted(self):
+        checklist = self.start()
+        with self.assertRaises(db.InUseError):
+            db.delete_property(self.pm, self.ref, db_path=self.db_path)
+        self.assertIsNotNone(db.get_property(self.ref, db_path=self.db_path))
+        self.assertIsNotNone(db.get_checklist(checklist, db_path=self.db_path))
+
+    def test_property_without_checklists_can_be_deleted(self):
+        db.add_property(self.pm, "HC-0002", "A Person", "1 Road", "D02XY45", db_path=self.db_path)
+        self.assertTrue(db.delete_property(self.pm, "HC-0002", db_path=self.db_path))
+
+    def test_surveyor_with_checklist_cannot_be_deleted(self):
+        self.start()
+        with closing_conn(self) as conn, self.assertRaises(sqlite3.IntegrityError):
+            conn.execute("DELETE FROM app_user WHERE user_id = ?", (self.surveyor,))
+
+    def test_checklist_with_measures_cannot_be_deleted(self):
+        checklist = self.start()
+        with closing_conn(self) as conn, self.assertRaises(sqlite3.IntegrityError):
+            conn.execute("DELETE FROM house_checklist WHERE checklist_id = ?", (checklist,))
+
+    def test_measure_with_photo_cannot_be_deleted(self):
+        checklist = self.start()
+        attic = self.make_attic_applicable(checklist)
+        db.add_photograph(self.surveyor, attic, "photos/a.jpg", db_path=self.db_path)
+        with closing_conn(self) as conn, self.assertRaises(sqlite3.IntegrityError):
+            conn.execute("DELETE FROM checklist_measure WHERE checklist_measure_id = ?", (attic,))
+
+    def test_archiving_keeps_history(self):
+        checklist = self.start()
+        self.assertTrue(db.archive_property(self.pm, self.ref, db_path=self.db_path))
+        self.assertEqual(db.list_properties(db_path=self.db_path), [])
+        self.assertIsNotNone(db.get_checklist(checklist, db_path=self.db_path))
+
+
+class TestNotFound(DatabaseTestCase):
+    def test_missing_rows_return_none(self):
+        self.assertIsNone(db.get_user(999, db_path=self.db_path))
+        self.assertIsNone(db.get_property("HC-9999", db_path=self.db_path))
+        self.assertIsNone(db.get_checklist(999, db_path=self.db_path))
+        self.assertIsNone(db.get_attic_area(999, db_path=self.db_path))
+
+    def test_changing_missing_rows_reports_false(self):
+        self.assertFalse(db.set_property_stage(self.pm, "HC-9999", "Works Completed", db_path=self.db_path))
+        self.assertFalse(db.submit_checklist(self.surveyor, 999, db_path=self.db_path))
+        self.assertFalse(db.approve_checklist(self.pm, 999, db_path=self.db_path))
+        self.assertFalse(db.delete_attic_area(self.surveyor, 999, db_path=self.db_path))
+
+
+class TestPersistence(DatabaseTestCase):
+    def test_data_survives_reopening_the_file(self):
+        checklist = self.start()
+        # Every db function opens and closes its own connection, so this read
+        # comes from the file on disk, exactly like after an app restart.
+        fresh = sqlite3.connect(self.db_path)
+        row = fresh.execute("SELECT property_reference, inspection_type, status FROM house_checklist "
+                            "WHERE checklist_id = ?", (checklist,)).fetchone()
+        fresh.close()
+        self.assertEqual(row, ("HC-0001", "Pre Works", "Draft"))
+
+
+class closing_conn:
+    """with closing_conn(test) as conn: ... gives a foreign-keys-ON connection that
+    commits on success and is always closed."""
+
+    def __init__(self, test):
+        self.conn = test.raw()
+
+    def __enter__(self):
+        return self.conn
+
+    def __exit__(self, exc_type, exc, tb):
+        if exc_type is None:
+            self.conn.commit()
+        self.conn.close()
+        return False
+
+
+if __name__ == "__main__":
+    unittest.main()
