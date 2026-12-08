@@ -134,6 +134,8 @@ def new_property():
         else:
             flash("Property added.", "success")
             return redirect(url_for("index"))
+        # The form was rejected: show it again with the message, as 400 Bad Request.
+        return render_template("property_form.html", form=form), 400
     return render_template("property_form.html", form=form)
 
 
@@ -295,6 +297,7 @@ def new_attic_area(measure_id):
             flash("Attic area added.", "success")
             return redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
         flash(error, "error")
+        return render_template("attic_form.html", form=request.form, measure=measure, area=None), 400
     return render_template("attic_form.html", form=request.form, measure=measure, area=None)
 
 
@@ -313,9 +316,8 @@ def edit_attic_area(area_id):
             flash("Attic area saved.", "success")
             return redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
         flash(error, "error")
-        form = request.form
-    else:
-        form = {k: ("" if v is None else str(v)) for k, v in area.items()}
+        return render_template("attic_form.html", form=request.form, measure=measure, area=area), 400
+    form = {k: ("" if v is None else str(v)) for k, v in area.items()}
     return render_template("attic_form.html", form=form, measure=measure, area=area)
 
 
