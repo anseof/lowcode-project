@@ -282,3 +282,17 @@ Page 2 of the ERD ("wider scope"): General Checklist, Heat Pump, Rooms, Radiator
 | 2026-12-05 | Inspection Type is set from the property's Current Stage, and a property has at most one Pre and one Post Works checklist | The draft left open how Inspection Type is decided. This stops a surveyor picking the wrong type |
 | 2026-12-05 | Added `is_archived` to Scheme Property; Internal Drylining became Internal Wall Insulation (Phase 3) | Archiving is how a property leaves the programme without breaking my RESTRICT rule. Drylining fields weren't defined yet |
 | 2026-12-07 | Nothing changed in the schema after the 76 constraint and rule tests passed | Testing showed the database rejects an Eircode typed with a space, so the app has to tidy it before saving, which it does |
+
+## Bad insert tests (tools/sql.py)
+
+| # | What I tried | My prediction | What happened | Why |
+|---|---|---|---|---|
+| 1 | Checklist for HC-9999 (no such property), no --fk | Rejected: FOREIGN KEY failed | OK, 1 row added | SQLite has foreign keys off by default, so a plain connection doesn't check them. The app's get_connection() turns them on. I deleted the junk row afterwards. |
+| 2 | Same kind of checklist for HC-9998, with --fk | Rejected: FOREIGN KEY failed | Rejected: FOREIGN KEY constraint failed, no row added | With foreign keys switched on, SQLite checks that HC-9998 exists in Scheme Property. It doesn't, so the row is refused. Same insert, different result: the connection setting decides it. |
+| 3 | Property HC-0099 with Eircode 'N37 AB12' (with a space), no --fk | Rejected: CHECK failed | Rejected: CHECK constraint failed on eircode | The CHECK rule wants 7 characters, capitals, no space. Unlike foreign keys, CHECK rules always apply, even on a plain connection. In the app this wouldn't happen: add_property() removes the space and capitalises before saving, so a surveyor can type it either way. |
+check_db.py: nothing to fix, 4 warnings. I looked at each:
+- Attic area, no UNIQUE: kept as is. Two areas on one measure sharing a name is odd but not wrong enough to block.
+- EWI approval, no CHECK: kept as is. The webhook checks every value before saving, and the data comes from Make, not from someone typing.
+- Photograph, no CHECK: kept as is. The app already limits uploads to JPG/PNG under 10 MB.
+- Scheme property, no UNIQUE: changed. Every Irish address has its own Eircode, so the same Eircode twice means the same house was entered twice. Added a UNIQUE rule on eircode in migration 003.
+Restart test (8 Dec): started Post Works on HC-0004, stopped the app with Ctrl+C, started it again. The checklist was still there, so the data is saved in app.db, not held in memory.
