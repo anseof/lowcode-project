@@ -265,6 +265,25 @@ def list_checklists(status=None, db_path=None):
         return [dict(r) for r in rows]
 
 
+def list_properties_with_checklists(include_archived=False, db_path=None):
+    """Properties with the id and status of their Pre and Post Works checklists, for the home page."""
+    with closing(get_connection(db_path)) as conn:
+        rows = conn.execute(
+            "SELECT p.*, "
+            "pre.checklist_id AS pre_id, pre.status AS pre_status, "
+            "post.checklist_id AS post_id, post.status AS post_status "
+            "FROM scheme_property AS p "
+            "LEFT JOIN house_checklist AS pre "
+            "  ON pre.property_reference = p.property_reference AND pre.inspection_type = 'Pre Works' "
+            "LEFT JOIN house_checklist AS post "
+            "  ON post.property_reference = p.property_reference AND post.inspection_type = 'Post Works' "
+            "WHERE (? = 1 OR p.is_archived = 0) "
+            "ORDER BY p.property_reference",
+            (1 if include_archived else 0,),
+        )
+        return [dict(r) for r in rows]
+
+
 # ---------------------------------------------------------------- measures
 
 def list_measures(checklist_id, db_path=None):
@@ -274,6 +293,13 @@ def list_measures(checklist_id, db_path=None):
             (checklist_id,),
         )
         return [dict(r) for r in rows]
+
+
+def get_measure_by_id(checklist_measure_id, db_path=None):
+    with closing(get_connection(db_path)) as conn:
+        return _one(conn.execute(
+            "SELECT * FROM checklist_measure WHERE checklist_measure_id = ?",
+            (checklist_measure_id,)).fetchone())
 
 
 def get_measure(checklist_id, measure, db_path=None):
@@ -408,6 +434,12 @@ def add_photograph(surveyor_id, checklist_measure_id, file_location, area_label=
             (checklist_measure_id, file_location, area_label, photo_caption),
         )
         return cursor.lastrowid
+
+
+def get_photograph(photograph_id, db_path=None):
+    with closing(get_connection(db_path)) as conn:
+        return _one(conn.execute(
+            "SELECT * FROM photograph WHERE photograph_id = ?", (photograph_id,)).fetchone())
 
 
 def list_photographs(checklist_measure_id, db_path=None):
