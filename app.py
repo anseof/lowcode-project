@@ -8,10 +8,13 @@ Then open http://127.0.0.1:5000
 All database work happens in db.py. This file only deals with web pages:
 who is logged in, what they may see, and turning form fields into db calls.
 """
+import hmac
 import os
+import re
 import secrets
 import sqlite3
 import uuid
+from datetime import date
 from functools import wraps
 
 from flask import (
@@ -19,6 +22,7 @@ from flask import (
     abort,
     flash,
     g,
+    jsonify,
     redirect,
     render_template,
     request,
@@ -367,6 +371,53 @@ def photo(photograph_id):
     if record is None:
         abort(404)
     return send_from_directory(app.config["PHOTO_FOLDER"], record["file_location"])
+
+
+# ---------------------------------------------------------------- webhook for CA1 automation #1
+
+PROPERTY_REF = re.compile(r"^[A-Z]{2,4}-[0-9]{3,4}$")
+
+
+def check_ewi_approval(data):
+    """Check the JSON Make sends. Returns (clean values, None) or (None, error message)."""
+    if not isinstance(data, dict):
+        return None, "Send a JSON object."
+    clean = {}
+    for field, limit in (("submission_id", 100), ("property_reference", 20), ("proposed_finish", 100)):
+        value = data.get(field)
+        if not isinstance(value, str) or not value.strip():
+            return None, f"{field} is required."
+        if len(value) > limit:
+            return None, f"{field} must be {limit} characters or fewer."
+        clean[field] = value.strip()
+    clean["property_reference"] = clean["property_reference"].upper()
+    if not PROPERTY_REF.match(clean["property_reference"]):
+        return None, "property_reference should look like WHS-015 or HC-0001."
+    for field in ("homeowner_approved", "contractor_approved"):
+        value = data.get(field)
+        if value not in ("Yes", "No", True, False):
+            return None, f"{field} must be Yes or No."
+        if value not in ("Yes", True):
+            return None, "Both the homeowner and the contractor must approve before a reference is issued."
+    return clean, None
+
+
+@app.post("/hooks/ewi-approval")
+def ewi_approval_hook():
+    """Make calls this for each approved EWI finish form. Needs the shared token in
+    the X-Hook-Token header. Returns {"reference": "EWI-YYYYMMDD-NNNN"}."""
+    expected = os.environ.get("HOOK_TOKEN")
+    if not expected:
+        return jsonify(error="The webhook is switched off: set HOOK_TOKEN to turn it on."), 503
+    given = request.headers.get("X-Hook-Token", "")
+    if not hmac.compare_digest(given.encode(), expected.encode()):
+        return jsonify(error="Missing or wrong X-Hook-Token."), 401
+    clean, error = check_ewi_approval(request.get_json(silent=True))
+    if error:
+        return jsonify(error=error), 400
+    reference, is_new = db.record_ewi_approval(
+        clean["submission_id"], clean["property_reference"], clean["proposed_finish"], date.today())
+    return jsonify(reference=reference, duplicate=not is_new), 200
 
 
 # ---------------------------------------------------------------- errors

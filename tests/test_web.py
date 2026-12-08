@@ -8,13 +8,12 @@ import os
 import tempfile
 import unittest
 
-from werkzeug.security import generate_password_hash
-
 import db
 from tests.support import DatabaseTestCase
 
 try:
     import flask  # noqa: F401
+    from werkzeug.security import generate_password_hash  # comes with Flask
     HAVE_FLASK = True
 except ImportError:
     HAVE_FLASK = False
