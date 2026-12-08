@@ -134,6 +134,8 @@ def new_property():
         else:
             flash("Property added.", "success")
             return redirect(url_for("index"))
+        # The form was rejected: show it again with the message, as 400 Bad Request.
+        return render_template("property_form.html", form=form), 400
     return render_template("property_form.html", form=form)
 
 
@@ -295,6 +297,7 @@ def new_attic_area(measure_id):
             flash("Attic area added.", "success")
             return redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
         flash(error, "error")
+        return render_template("attic_form.html", form=request.form, measure=measure, area=None), 400
     return render_template("attic_form.html", form=request.form, measure=measure, area=None)
 
 
@@ -313,9 +316,8 @@ def edit_attic_area(area_id):
             flash("Attic area saved.", "success")
             return redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
         flash(error, "error")
-        form = request.form
-    else:
-        form = {k: ("" if v is None else str(v)) for k, v in area.items()}
+        return render_template("attic_form.html", form=request.form, measure=measure, area=area), 400
+    form = {k: ("" if v is None else str(v)) for k, v in area.items()}
     return render_template("attic_form.html", form=form, measure=measure, area=area)
 
 
@@ -349,13 +351,18 @@ def upload_photo(measure_id):
         return back
     # The stored name is made up here, never taken from the user's file name.
     relative = f"{measure['checklist_id']}/{measure_id}-{uuid.uuid4().hex}.{extension}"
+    area_label = request.form.get("area_label", "").strip() or None
+    photo_caption = request.form.get("photo_caption", "").strip() or None
+    try:
+        db.check_lengths(area_label=area_label, photo_caption=photo_caption)
+    except db.RuleError as error:
+        flash(str(error), "error")
+        return back
     path = os.path.join(app.config["PHOTO_FOLDER"], relative)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     upload.save(path)
     try:
-        db.add_photograph(g.user["user_id"], measure_id, relative,
-                          request.form.get("area_label", "").strip() or None,
-                          request.form.get("photo_caption", "").strip() or None)
+        db.add_photograph(g.user["user_id"], measure_id, relative, area_label, photo_caption)
     except db.RuleError as error:
         os.remove(path)  # not allowed, so don't keep the file either
         flash(str(error), "error")

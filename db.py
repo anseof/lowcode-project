@@ -55,6 +55,32 @@ ATTIC_FIELDS = (
 )
 
 
+# Longest text the app accepts in each field (Week 3 review, finding 10).
+MAX_LENGTH = {
+    "property_reference": 20,
+    "homeowner_name": 100,
+    "address": 200,
+    "project_manager": 100,
+    "area_name": 100,
+    "attic_notes": 1000,
+    "area_label": 100,
+    "photo_caption": 200,
+    "review_comments": 1000,
+}
+
+FIELD_LABELS = {
+    "property_reference": "Property reference",
+    "homeowner_name": "Homeowner name",
+    "address": "Address",
+    "project_manager": "Project manager",
+    "area_name": "Area name",
+    "attic_notes": "Notes",
+    "area_label": "Area",
+    "photo_caption": "Caption",
+    "review_comments": "Comments",
+}
+
+
 class RuleError(Exception):
     """A business rule said no. The message is safe to show to the user."""
 
@@ -72,6 +98,14 @@ def get_connection(db_path=None):
 
 def _one(row):
     return dict(row) if row is not None else None
+
+
+def check_lengths(**values):
+    """Raise RuleError if any text value is longer than MAX_LENGTH allows."""
+    for field, value in values.items():
+        limit = MAX_LENGTH[field]
+        if isinstance(value, str) and len(value) > limit:
+            raise RuleError(f"{FIELD_LABELS[field]} must be {limit} characters or fewer.")
 
 
 def _require_role(conn, user_id, role, action):
@@ -134,6 +168,8 @@ def add_property(acting_user_id, property_reference, homeowner_name, address, ei
                  project_manager=None, db_path=None):
     """Business rule 2: only a Project Manager adds properties. New ones start at Pre Works."""
     eircode = normalise_eircode(eircode)
+    check_lengths(property_reference=property_reference, homeowner_name=homeowner_name,
+                  address=address, project_manager=project_manager)
     with closing(get_connection(db_path)) as conn, conn:
         _require_role(conn, acting_user_id, PROJECT_MANAGER, "add a property")
         conn.execute(
@@ -340,6 +376,7 @@ def add_attic_area(surveyor_id, checklist_measure_id, db_path=None, **fields):
     unknown = set(fields) - set(ATTIC_FIELDS)
     if unknown:
         raise TypeError(f"Unknown attic field(s): {sorted(unknown)}")
+    check_lengths(area_name=fields.get("area_name"), attic_notes=fields.get("attic_notes"))
     values = [fields.get(name) for name in ATTIC_FIELDS]
     with closing(get_connection(db_path)) as conn, conn:
         row = _checklist_for_measure(conn, checklist_measure_id)
@@ -383,6 +420,7 @@ def update_attic_area(surveyor_id, attic_area_id, db_path=None, **fields):
     unknown = set(fields) - set(ATTIC_FIELDS)
     if unknown:
         raise TypeError(f"Unknown attic field(s): {sorted(unknown)}")
+    check_lengths(area_name=fields.get("area_name"), attic_notes=fields.get("attic_notes"))
     values = [fields.get(name) for name in ATTIC_FIELDS]
     with closing(get_connection(db_path)) as conn, conn:
         area = conn.execute(
@@ -421,6 +459,7 @@ def delete_attic_area(surveyor_id, attic_area_id, db_path=None):
 def add_photograph(surveyor_id, checklist_measure_id, file_location, area_label=None,
                    photo_caption=None, db_path=None):
     """Records a photo already saved at file_location. Only for an Applicable measure."""
+    check_lengths(area_label=area_label, photo_caption=photo_caption)
     with closing(get_connection(db_path)) as conn, conn:
         row = _checklist_for_measure(conn, checklist_measure_id)
         if row is None:
@@ -487,6 +526,7 @@ def submit_checklist(surveyor_id, checklist_id, db_path=None):
 
 
 def _review(pm_id, checklist_id, new_status, comments, db_path):
+    check_lengths(review_comments=comments)
     with closing(get_connection(db_path)) as conn, conn:
         _require_role(conn, pm_id, PROJECT_MANAGER, "review a checklist")
         row = conn.execute(

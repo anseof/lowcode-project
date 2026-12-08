@@ -9,7 +9,7 @@ import tempfile
 import unittest
 
 import db
-from tests.support import DatabaseTestCase
+from tests.support import GOOD_ATTIC, DatabaseTestCase
 
 try:
     import flask  # noqa: F401
@@ -96,7 +96,7 @@ class TestRoles(WebTestCase):
         bad = self.client.post("/properties/new", data={
             "property_reference": "HC-0009", "homeowner_name": "A Person",
             "address": "1 Road", "eircode": "12345"})
-        self.assertEqual(bad.status_code, 200)
+        self.assertEqual(bad.status_code, 400, "a rejected form is 400 (Week 3 review, finding 11)")
         self.assertIn(b"Eircode", bad.data)
         good = self.client.post("/properties/new", data={
             "property_reference": "hc-0009", "homeowner_name": "A Person",
@@ -129,7 +129,7 @@ class TestAtticJourney(WebTestCase):
             "area_name": "Main attic", "attic_insulation_m2": "-5", "existing_attic_depth_mm": "100",
             "roof_vents_required": "1", "soffit_vents_required": "0",
             "tiles_to_be_lifted": "0", "attic_hatch_to_be_cut": "1"})
-        self.assertEqual(bad.status_code, 200)
+        self.assertEqual(bad.status_code, 400, "a rejected form is 400 (Week 3 review, finding 11)")
         self.assertEqual(db.list_attic_areas(attic), [])
 
         self.client.post(f"/measures/{attic}/attic/new", data={
@@ -177,6 +177,18 @@ class TestAtticJourney(WebTestCase):
                          content_type="multipart/form-data")
         self.assertEqual(db.list_photographs(attic), [])
 
+
+    def test_rejected_edit_is_400_and_keeps_old_values(self):
+        self.as_surveyor()
+        checklist = self.start()
+        attic = self.make_attic_applicable(checklist)
+        area = db.add_attic_area(self.surveyor, attic, **GOOD_ATTIC)
+        response = self.client.post(f"/attic/{area}/edit", data={
+            "area_name": "Main attic", "attic_insulation_m2": "abc", "existing_attic_depth_mm": "100",
+            "roof_vents_required": "1", "soffit_vents_required": "0",
+            "tiles_to_be_lifted": "0", "attic_hatch_to_be_cut": "1"})
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(db.get_attic_area(area)["attic_insulation_m2"], 48.5)
 
 if __name__ == "__main__":
     unittest.main()
