@@ -4,7 +4,7 @@
 <h2>{{ 'Edit' if area else 'Add' }} attic area</h2>
 <form method="post">
   <label for="area_name">Area name</label>
-  <input id="area_name" name="area_name" value="{{ form.area_name or '' }}" placeholder="Main attic" required>
+  <input id="area_name" name="area_name" maxlength="100" value="{{ form.area_name or '' }}" placeholder="Main attic" required>
   <label for="attic_insulation_m2">Attic insulation (m²)</label>
   <input id="attic_insulation_m2" name="attic_insulation_m2" type="number" step="0.1" min="0.1" value="{{ form.attic_insulation_m2 or '' }}" required>
   <label for="existing_attic_depth_mm">Existing insulation depth (mm)</label>
@@ -21,7 +21,7 @@
   </fieldset>
   {% endfor %}
   <label for="attic_notes">Notes (optional)</label>
-  <textarea id="attic_notes" name="attic_notes" rows="3" cols="50">{{ form.attic_notes or '' }}</textarea>
+  <textarea id="attic_notes" name="attic_notes" maxlength="1000" rows="3" cols="50">{{ form.attic_notes or '' }}</textarea>
   <p><button type="submit">Save attic area</button>
      <a href="{{ url_for('show_checklist', checklist_id=measure.checklist_id) }}">Cancel</a></p>
 </form>

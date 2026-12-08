@@ -58,9 +58,9 @@
     <label for="photo-{{ m.checklist_measure_id }}">Photo (JPG or PNG)</label>
     <input id="photo-{{ m.checklist_measure_id }}" name="photo" type="file" accept=".jpg,.jpeg,.png" required>
     <label for="label-{{ m.checklist_measure_id }}">Area (optional)</label>
-    <input id="label-{{ m.checklist_measure_id }}" name="area_label">
+    <input id="label-{{ m.checklist_measure_id }}" name="area_label" maxlength="100">
     <label for="caption-{{ m.checklist_measure_id }}">Caption (optional)</label>
-    <input id="caption-{{ m.checklist_measure_id }}" name="photo_caption">
+    <input id="caption-{{ m.checklist_measure_id }}" name="photo_caption" maxlength="200">
     <button type="submit">Upload photo</button>
   </form>
   {% endif %}
@@ -78,7 +78,7 @@
 <h3>Review</h3>
 <form method="post" action="{{ url_for('review', checklist_id=checklist.checklist_id) }}">
   <label for="review_comments">Comments (needed if you return it)</label>
-  <textarea id="review_comments" name="review_comments" rows="3" cols="50"></textarea>
+  <textarea id="review_comments" name="review_comments" maxlength="1000" rows="3" cols="50"></textarea>
   <p><button type="submit" name="decision" value="approve">Approve</button>
      <button type="submit" name="decision" value="return">Return to surveyor</button></p>
 </form>

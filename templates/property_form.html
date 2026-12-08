@@ -5,15 +5,15 @@
 <p>New properties start at the Pre Works stage. Use invented details only.</p>
 <form method="post">
   <label for="property_reference">Property reference</label>
-  <input id="property_reference" name="property_reference" value="{{ form.property_reference or '' }}" placeholder="HC-0005" required>
+  <input id="property_reference" name="property_reference" maxlength="20" value="{{ form.property_reference or '' }}" placeholder="HC-0005" required>
   <label for="homeowner_name">Homeowner name</label>
-  <input id="homeowner_name" name="homeowner_name" value="{{ form.homeowner_name or '' }}" required>
+  <input id="homeowner_name" name="homeowner_name" maxlength="100" value="{{ form.homeowner_name or '' }}" required>
   <label for="address">Address</label>
-  <input id="address" name="address" value="{{ form.address or '' }}" required size="50">
+  <input id="address" name="address" maxlength="200" value="{{ form.address or '' }}" required size="50">
   <label for="eircode">Eircode</label>
   <input id="eircode" name="eircode" value="{{ form.eircode or '' }}" placeholder="N37 AB12" required>
   <label for="project_manager">Project manager (optional)</label>
-  <input id="project_manager" name="project_manager" value="{{ form.project_manager or '' }}">
+  <input id="project_manager" name="project_manager" maxlength="100" value="{{ form.project_manager or '' }}">
   <p><button type="submit">Add property</button> <a href="{{ url_for('index') }}">Cancel</a></p>
 </form>
 {% endblock %}

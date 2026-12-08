@@ -250,5 +250,37 @@ class TestRule8ApprovedIsLocked(DatabaseTestCase):
                 attempt()
 
 
+class TestLengthLimits(DatabaseTestCase):
+    """Week 3 review, finding 10: text fields have a maximum length."""
+
+    def test_long_address_refused(self):
+        with self.assertRaises(db.RuleError) as caught:
+            db.add_property(self.pm, "HC-0002", "A Person", "x" * 201, "D02XY45", db_path=self.db_path)
+        self.assertIn("200 characters", str(caught.exception))
+
+    def test_long_attic_notes_refused(self):
+        checklist = self.start()
+        attic = self.make_attic_applicable(checklist)
+        with self.assertRaises(db.RuleError):
+            db.add_attic_area(self.surveyor, attic, db_path=self.db_path,
+                              **{**GOOD_ATTIC, "attic_notes": "x" * 1001})
+
+    def test_long_caption_refused(self):
+        checklist = self.start()
+        attic = self.make_attic_applicable(checklist)
+        with self.assertRaises(db.RuleError):
+            db.add_photograph(self.surveyor, attic, "photos/a.jpg", photo_caption="x" * 201,
+                              db_path=self.db_path)
+
+    def test_long_review_comment_refused(self):
+        checklist = self.ready_to_submit()
+        db.submit_checklist(self.surveyor, checklist, db_path=self.db_path)
+        with self.assertRaises(db.RuleError):
+            db.return_checklist(self.pm, checklist, "x" * 1001, db_path=self.db_path)
+
+    def test_text_at_the_limit_is_fine(self):
+        db.add_property(self.pm, "HC-0002", "A Person", "x" * 200, "D02XY45", db_path=self.db_path)
+
+
 if __name__ == "__main__":
     unittest.main()
