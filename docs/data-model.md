@@ -276,4 +276,9 @@ Page 2 of the ERD ("wider scope"): General Checklist, Heat Pump, Rooms, Radiator
 
 | Date | What I changed | Why (what testing showed me) |
 |---|---|---|
-| (not yet tested) | | |
+| 2026-12-05 | Photographs link to the measure, with an optional text label for the area, instead of one required photo per area (my answer in the interview) | A photo can only have one proper link (foreign key), and areas live in four different tables. The lecturer's ERD feedback asked for at least one photo per applicable measure |
+| 2026-12-05 | The separate Surveyor table became App User, with a role of Surveyor or Project Manager | Lecturer guidance: the surveyor table doubles as the login, and a Project Manager approves or returns checklists |
+| 2026-12-05 | Status gained Approved and Returned (the interview draft had only Draft and Submitted), plus reviewer and review comments | The Project Manager's review needs to be recorded, and a returned checklist needs to say what to fix |
+| 2026-12-05 | Inspection Type is set from the property's Current Stage, and a property has at most one Pre and one Post Works checklist | The draft left open how Inspection Type is decided. This stops a surveyor picking the wrong type |
+| 2026-12-05 | Added `is_archived` to Scheme Property; Internal Drylining became Internal Wall Insulation (Phase 3) | Archiving is how a property leaves the programme without breaking my RESTRICT rule. Drylining fields weren't defined yet |
+| 2026-12-07 | Nothing changed in the schema after the 76 constraint and rule tests passed | Testing showed the database rejects an Eircode typed with a space, so the app has to tidy it before saving, which it does |
