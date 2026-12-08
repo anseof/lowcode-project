@@ -514,3 +514,29 @@ def return_checklist(pm_id, checklist_id, comments, db_path=None):
     if not (comments or "").strip():
         raise RuleError("Say what needs fixing when you return a checklist.")
     return _review(pm_id, checklist_id, "Returned", comments, db_path)
+
+
+# ---------------------------------------------------------------- EWI approval webhook (CA1 automation #1)
+
+def record_ewi_approval(submission_id, property_reference, proposed_finish, today, db_path=None):
+    """Store an approved EWI finish and give it a reference like EWI-20261208-0001.
+    If this submission_id was seen before, nothing new is stored and the first
+    reference is returned again. Returns (reference, is_new).
+    today is a date, passed in so tests can fix it."""
+    with closing(get_connection(db_path)) as conn, conn:
+        existing = conn.execute(
+            "SELECT reference FROM ewi_approval WHERE submission_id = ?", (submission_id,)
+        ).fetchone()
+        if existing is not None:
+            return existing["reference"], False
+        prefix = "EWI-" + today.strftime("%Y%m%d") + "-"
+        count = conn.execute(
+            "SELECT COUNT(*) FROM ewi_approval WHERE reference LIKE ?", (prefix + "%",)
+        ).fetchone()[0]
+        reference = f"{prefix}{count + 1:04d}"
+        conn.execute(
+            "INSERT INTO ewi_approval (submission_id, reference, property_reference, proposed_finish) "
+            "VALUES (?, ?, ?, ?)",
+            (submission_id, reference, property_reference, proposed_finish),
+        )
+        return reference, True
