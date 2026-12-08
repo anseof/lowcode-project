@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}House Checklist{% endblock %} · House Checklist</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 60rem; margin: 0 auto; padding: 1rem; line-height: 1.4; }
+    header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #ccc; margin-bottom: 1rem; }
+    table { border-collapse: collapse; width: 100%; margin-bottom: 1rem; }
+    th, td { border: 1px solid #ccc; padding: .4rem; text-align: left; vertical-align: top; }
+    .flash { padding: .5rem; border: 1px solid; margin-bottom: 1rem; }
+    .flash.error { border-color: #b00020; color: #b00020; }
+    .flash.success { border-color: #1b6e20; color: #1b6e20; }
+    .measure { border: 1px solid #ccc; padding: .75rem; margin-bottom: 1rem; }
+    form.inline { display: inline; }
+    label { display: block; margin-top: .5rem; }
+    img.thumb { max-width: 12rem; display: block; }
+    footer { margin-top: 2rem; color: #555; font-size: .85rem; }
+  </style>
+</head>
+<body>
+<header>
+  <h1><a href="{{ url_for('index') }}">House Checklist</a></h1>
+  {% if g.user %}
+  <nav>
+    {{ g.user.user_name }} ({{ g.user.role }})
+    {% if g.user.role == 'Project Manager' %}<a href="{{ url_for('new_property') }}">Add property</a>{% endif %}
+    <form class="inline" method="post" action="{{ url_for('logout') }}"><button type="submit">Log out</button></form>
+  </nav>
+  {% endif %}
+</header>
+<main>
+  {% for category, message in get_flashed_messages(with_categories=true) %}
+    <p class="flash {{ category }}" role="alert">{{ message }}</p>
+  {% endfor %}
+  {% block content %}{% endblock %}
+</main>
+<footer>Modelled on a real retrofit inspection process. All names, addresses and photos are invented.</footer>
+</body>
+</html>

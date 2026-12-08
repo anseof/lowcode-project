@@ -1,0 +1,407 @@
+"""House Checklist: the Flask web app.
+
+Run it (after: python tools/migrate.py app.db and python seed.py):
+    Windows:  python app.py
+    Mac:      python3 app.py
+Then open http://127.0.0.1:5000
+
+All database work happens in db.py. This file only deals with web pages:
+who is logged in, what they may see, and turning form fields into db calls.
+"""
+import os
+import secrets
+import sqlite3
+import uuid
+from functools import wraps
+
+from flask import (
+    Flask,
+    abort,
+    flash,
+    g,
+    redirect,
+    render_template,
+    request,
+    send_from_directory,
+    session,
+    url_for,
+)
+from werkzeug.security import check_password_hash
+
+import db
+
+app = Flask(__name__)
+# The secret key signs the login cookie. It comes from the environment, never from code.
+# Without one, a random key is made at start-up (fine on your own computer, but
+# everyone is logged out whenever the app restarts).
+app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
+app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024  # photos up to 10 MB
+# Photos are saved outside the code, in instance/ (which .gitignore keeps out of Git).
+app.config["PHOTO_FOLDER"] = os.environ.get(
+    "PHOTO_FOLDER", os.path.join(app.instance_path, "photos"))
+
+PHOTO_TYPES = {"jpg", "jpeg", "png"}
+YES_NO_FIELDS = ("roof_vents_required", "soffit_vents_required",
+                 "tiles_to_be_lifted", "attic_hatch_to_be_cut")
+
+
+# ---------------------------------------------------------------- login
+
+@app.before_request
+def load_user():
+    user_id = session.get("user_id")
+    g.user = db.get_user(user_id) if user_id else None
+
+
+def login_required(view):
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if g.user is None:
+            return redirect(url_for("login", next=request.path))
+        return view(*args, **kwargs)
+    return wrapped
+
+
+def role_required(role):
+    def decorator(view):
+        @wraps(view)
+        def wrapped(*args, **kwargs):
+            if g.user is None:
+                return redirect(url_for("login", next=request.path))
+            if g.user["role"] != role:
+                abort(403)
+            return view(*args, **kwargs)
+        return wrapped
+    return decorator
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if request.method == "POST":
+        email = request.form.get("email", "").strip().lower()
+        user = db.get_user_by_email(email)
+        if user and check_password_hash(user["password_hash"], request.form.get("password", "")):
+            session.clear()
+            session["user_id"] = user["user_id"]
+            next_page = request.args.get("next", "")
+            # Only follow links inside this site, never to another website.
+            if not next_page.startswith("/") or next_page.startswith("//"):
+                next_page = url_for("index")
+            return redirect(next_page)
+        flash("That email and password don't match an account.", "error")
+    return render_template("login.html")
+
+
+@app.post("/logout")
+def logout():
+    session.clear()
+    return redirect(url_for("login"))
+
+
+# ---------------------------------------------------------------- home and properties
+
+@app.get("/")
+@login_required
+def index():
+    properties = db.list_properties_with_checklists()
+    waiting = db.list_checklists(status="Submitted")
+    return render_template("index.html", properties=properties, waiting=waiting,
+                           stages=db.STAGES)
+
+
+@app.route("/properties/new", methods=["GET", "POST"])
+@role_required(db.PROJECT_MANAGER)
+def new_property():
+    form = request.form
+    if request.method == "POST":
+        try:
+            db.add_property(
+                g.user["user_id"],
+                form.get("property_reference", "").strip().upper(),
+                form.get("homeowner_name", "").strip(),
+                form.get("address", "").strip(),
+                form.get("eircode", ""),
+                form.get("project_manager", "").strip() or None,
+            )
+        except db.RuleError as error:
+            flash(str(error), "error")
+        except sqlite3.IntegrityError as error:
+            flash(friendly(error), "error")
+        else:
+            flash("Property added.", "success")
+            return redirect(url_for("index"))
+    return render_template("property_form.html", form=form)
+
+
+@app.post("/properties/<ref>/stage")
+@role_required(db.PROJECT_MANAGER)
+def change_stage(ref):
+    try:
+        found = db.set_property_stage(g.user["user_id"], ref, request.form.get("stage"))
+    except sqlite3.IntegrityError:
+        flash("That isn't one of the stages.", "error")
+        return redirect(url_for("index"))
+    if not found:
+        abort(404)
+    flash(f"{ref} moved to {request.form.get('stage')}.", "success")
+    return redirect(url_for("index"))
+
+
+@app.post("/properties/<ref>/archive")
+@role_required(db.PROJECT_MANAGER)
+def archive(ref):
+    if not db.archive_property(g.user["user_id"], ref):
+        abort(404)
+    flash(f"{ref} archived. Its checklists are kept.", "success")
+    return redirect(url_for("index"))
+
+
+# ---------------------------------------------------------------- checklists
+
+@app.post("/properties/<ref>/checklists")
+@role_required(db.SURVEYOR)
+def start_checklist(ref):
+    try:
+        checklist_id = db.start_checklist(g.user["user_id"], ref)
+    except db.RuleError as error:
+        flash(str(error), "error")
+        return redirect(url_for("index"))
+    flash("Checklist started. Mark each measure, then add areas and photos.", "success")
+    return redirect(url_for("show_checklist", checklist_id=checklist_id))
+
+
+@app.get("/checklists/<int:checklist_id>")
+@login_required
+def show_checklist(checklist_id):
+    checklist = db.get_checklist(checklist_id)
+    if checklist is None:
+        abort(404)
+    measures = db.list_measures(checklist_id)
+    for measure in measures:
+        mid = measure["checklist_measure_id"]
+        measure["photos"] = db.list_photographs(mid)
+        measure["areas"] = db.list_attic_areas(mid) if measure["measure"] == "Attic Insulation" else []
+    can_edit = (g.user["user_id"] == checklist["surveyor_id"]
+                and checklist["status"] in db.EDITABLE)
+    can_review = (g.user["role"] == db.PROJECT_MANAGER and checklist["status"] == "Submitted")
+    return render_template("checklist.html", checklist=checklist, measures=measures,
+                           can_edit=can_edit, can_review=can_review)
+
+
+def measure_or_404(checklist_measure_id):
+    measure = db.get_measure_by_id(checklist_measure_id)
+    if measure is None:
+        abort(404)
+    return measure
+
+
+@app.post("/measures/<int:measure_id>/applicability")
+@role_required(db.SURVEYOR)
+def set_applicability(measure_id):
+    measure = measure_or_404(measure_id)
+    try:
+        db.set_applicability(g.user["user_id"], measure_id, request.form.get("applicability"))
+    except db.RuleError as error:
+        flash(str(error), "error")
+    except sqlite3.IntegrityError:
+        flash("Choose Applicable or Not Applicable.", "error")
+    return redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
+
+
+@app.post("/checklists/<int:checklist_id>/submit")
+@role_required(db.SURVEYOR)
+def submit(checklist_id):
+    try:
+        found = db.submit_checklist(g.user["user_id"], checklist_id)
+    except db.RuleError as error:
+        flash(str(error), "error")
+        return redirect(url_for("show_checklist", checklist_id=checklist_id))
+    if not found:
+        abort(404)
+    flash("Checklist submitted for review.", "success")
+    return redirect(url_for("show_checklist", checklist_id=checklist_id))
+
+
+@app.post("/checklists/<int:checklist_id>/review")
+@role_required(db.PROJECT_MANAGER)
+def review(checklist_id):
+    decision = request.form.get("decision")
+    comments = request.form.get("review_comments", "").strip() or None
+    try:
+        if decision == "approve":
+            found = db.approve_checklist(g.user["user_id"], checklist_id, comments)
+        elif decision == "return":
+            found = db.return_checklist(g.user["user_id"], checklist_id, comments)
+        else:
+            abort(400)
+    except db.RuleError as error:
+        flash(str(error), "error")
+        return redirect(url_for("show_checklist", checklist_id=checklist_id))
+    if not found:
+        abort(404)
+    flash("Checklist approved." if decision == "approve" else "Checklist returned to the surveyor.",
+          "success")
+    return redirect(url_for("index"))
+
+
+# ---------------------------------------------------------------- attic areas
+
+def attic_fields_from_form(form):
+    """Turn the attic form into db values. Raises ValueError if a number isn't a number."""
+    def number(name, kind):
+        text = form.get(name, "").strip()
+        return kind(text) if text else None
+
+    fields = {
+        "area_name": form.get("area_name", "").strip() or None,
+        "attic_insulation_m2": number("attic_insulation_m2", float),
+        "existing_attic_depth_mm": number("existing_attic_depth_mm", int),
+        "sloping_ceiling_insulation_m2": number("sloping_ceiling_insulation_m2", float),
+        "flat_roof_insulation_m2": number("flat_roof_insulation_m2", float),
+        "attic_notes": form.get("attic_notes", "").strip() or None,
+    }
+    for name in YES_NO_FIELDS:
+        value = form.get(name)
+        fields[name] = int(value) if value in ("0", "1") else None
+    return fields
+
+
+def save_attic_area(form, save):
+    """Shared by add and edit. Returns an error message, or None if it saved."""
+    try:
+        save(**attic_fields_from_form(form))
+    except ValueError:
+        return "Measurements must be numbers, for example 48.5."
+    except db.RuleError as error:
+        return str(error)
+    except sqlite3.IntegrityError as error:
+        return friendly(error)
+    return None
+
+
+@app.route("/measures/<int:measure_id>/attic/new", methods=["GET", "POST"])
+@role_required(db.SURVEYOR)
+def new_attic_area(measure_id):
+    measure = measure_or_404(measure_id)
+    if request.method == "POST":
+        error = save_attic_area(
+            request.form,
+            lambda **fields: db.add_attic_area(g.user["user_id"], measure_id, **fields))
+        if error is None:
+            flash("Attic area added.", "success")
+            return redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
+        flash(error, "error")
+    return render_template("attic_form.html", form=request.form, measure=measure, area=None)
+
+
+@app.route("/attic/<int:area_id>/edit", methods=["GET", "POST"])
+@role_required(db.SURVEYOR)
+def edit_attic_area(area_id):
+    area = db.get_attic_area(area_id)
+    if area is None:
+        abort(404)
+    measure = db.get_measure_by_id(area["checklist_measure_id"])
+    if request.method == "POST":
+        error = save_attic_area(
+            request.form,
+            lambda **fields: db.update_attic_area(g.user["user_id"], area_id, **fields))
+        if error is None:
+            flash("Attic area saved.", "success")
+            return redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
+        flash(error, "error")
+        form = request.form
+    else:
+        form = {k: ("" if v is None else str(v)) for k, v in area.items()}
+    return render_template("attic_form.html", form=form, measure=measure, area=area)
+
+
+@app.post("/attic/<int:area_id>/delete")
+@role_required(db.SURVEYOR)
+def delete_attic_area(area_id):
+    area = db.get_attic_area(area_id)
+    if area is None:
+        abort(404)
+    measure = db.get_measure_by_id(area["checklist_measure_id"])
+    try:
+        db.delete_attic_area(g.user["user_id"], area_id)
+        flash("Attic area removed.", "success")
+    except db.RuleError as error:
+        flash(str(error), "error")
+    return redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
+
+
+# ---------------------------------------------------------------- photos
+
+@app.post("/measures/<int:measure_id>/photos")
+@role_required(db.SURVEYOR)
+def upload_photo(measure_id):
+    measure = measure_or_404(measure_id)
+    back = redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
+    upload = request.files.get("photo")
+    extension = (upload.filename.rsplit(".", 1)[-1].lower()
+                 if upload and "." in upload.filename else "")
+    if extension not in PHOTO_TYPES:
+        flash("Choose a photo (JPG or PNG).", "error")
+        return back
+    # The stored name is made up here, never taken from the user's file name.
+    relative = f"{measure['checklist_id']}/{measure_id}-{uuid.uuid4().hex}.{extension}"
+    path = os.path.join(app.config["PHOTO_FOLDER"], relative)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    upload.save(path)
+    try:
+        db.add_photograph(g.user["user_id"], measure_id, relative,
+                          request.form.get("area_label", "").strip() or None,
+                          request.form.get("photo_caption", "").strip() or None)
+    except db.RuleError as error:
+        os.remove(path)  # not allowed, so don't keep the file either
+        flash(str(error), "error")
+        return back
+    flash("Photo added.", "success")
+    return back
+
+
+@app.get("/photos/<int:photograph_id>")
+@login_required
+def photo(photograph_id):
+    record = db.get_photograph(photograph_id)
+    if record is None:
+        abort(404)
+    return send_from_directory(app.config["PHOTO_FOLDER"], record["file_location"])
+
+
+# ---------------------------------------------------------------- errors
+
+def friendly(error):
+    """Turn a database refusal into a sentence a user can act on."""
+    text = str(error)
+    if "UNIQUE" in text and "property_reference" in text:
+        return "A property with that reference already exists."
+    if "UNIQUE" in text and "email" in text:
+        return "An account with that email already exists."
+    if "NOT NULL" in text:
+        return "Please fill in every required field."
+    if "CHECK" in text:
+        return "One of the values isn't allowed. Measurements can't be negative, and areas must be more than 0 m²."
+    return "That couldn't be saved. Please check the form."
+
+
+@app.errorhandler(403)
+def forbidden(_error):
+    return render_template("error.html", title="Not allowed",
+                           message="Your role can't do that."), 403
+
+
+@app.errorhandler(404)
+def not_found(_error):
+    return render_template("error.html", title="Not found",
+                           message="That page or record doesn't exist."), 404
+
+
+@app.errorhandler(413)
+def too_big(_error):
+    return render_template("error.html", title="Photo too large",
+                           message="Photos must be under 10 MB."), 413
+
+
+if __name__ == "__main__":
+    app.run(debug=False)

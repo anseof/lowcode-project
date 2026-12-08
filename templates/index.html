@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Properties{% endblock %}
+{% block content %}
+{% if g.user.role == 'Project Manager' %}
+<h2>Waiting for your review</h2>
+{% if waiting %}
+<ul>
+  {% for c in waiting %}
+  <li><a href="{{ url_for('show_checklist', checklist_id=c.checklist_id) }}">{{ c.property_reference }} {{ c.inspection_type }}</a>, {{ c.address }}, surveyed {{ c.survey_date }}</li>
+  {% endfor %}
+</ul>
+{% else %}<p>Nothing waiting.</p>{% endif %}
+{% endif %}
+
+<h2>Properties</h2>
+<table>
+  <tr><th>Reference</th><th>Address</th><th>Stage</th><th>Pre Works</th><th>Post Works</th></tr>
+  {% for p in properties %}
+  <tr>
+    <td>{{ p.property_reference }}</td>
+    <td>{{ p.address }}<br>{{ p.eircode[:3] }} {{ p.eircode[3:] }}</td>
+    <td>
+      {% if g.user.role == 'Project Manager' %}
+      <form class="inline" method="post" action="{{ url_for('change_stage', ref=p.property_reference) }}">
+        <label for="stage-{{ loop.index }}" hidden>Stage for {{ p.property_reference }}</label>
+        <select id="stage-{{ loop.index }}" name="stage">
+          {% for s in stages %}<option {% if s == p.current_stage %}selected{% endif %}>{{ s }}</option>{% endfor %}
+        </select>
+        <button type="submit">Move</button>
+      </form>
+      <form class="inline" method="post" action="{{ url_for('archive', ref=p.property_reference) }}">
+        <button type="submit">Archive</button>
+      </form>
+      {% else %}{{ p.current_stage }}{% endif %}
+    </td>
+    {% for kind, cid, status in [('Pre Works', p.pre_id, p.pre_status), ('Post Works', p.post_id, p.post_status)] %}
+    <td>
+      {% if cid %}
+        <a href="{{ url_for('show_checklist', checklist_id=cid) }}">{{ status }}</a>
+      {% elif g.user.role == 'Surveyor' and ((kind == 'Pre Works' and p.current_stage == 'Pre Works') or (kind == 'Post Works' and p.current_stage == 'Works Completed')) %}
+        <form method="post" action="{{ url_for('start_checklist', ref=p.property_reference) }}">
+          <button type="submit">Start {{ kind }}</button>
+        </form>
+      {% else %}-{% endif %}
+    </td>
+    {% endfor %}
+  </tr>
+  {% else %}
+  <tr><td colspan="5">No properties yet.</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}
