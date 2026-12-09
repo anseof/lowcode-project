@@ -6,15 +6,17 @@ This log is a graded part of CA2. It feeds the AI Fluency declaration (Delegatio
 
 | Tool | Version or plan | What I used it for |
 |---|---|---|
-| Claude (claude.ai project, Claude Code) | Opus 5.5 | Reviewing my data model, schema, db.py, tests |
-| [add any others] | | |
+| Claude (claude.ai project, Claude Code) | Opus 5.5 | Data model review, schema, db.py, tests, the Flask app, the webhook, and the Week 3 review |
+| Claude Haiku 5.5 (Claude Code) | Haiku 5.5 | Generating the first property inspection app scaffold from my spec (Week 3) |
+| ChatGPT | GPT-6 | Reviewing the Week 3 scaffold for correctness, structure and security (9 Nov) |
+| Google Gemini | Free version | Generating the Flask "hello world" app (Week 1, October) |
 
 ## Log entries
 
 ### Entry 1: Data model interview (kit prompt 01)
 
-- **Date:** [date of the chat, on or before 2026-12-02]
-- **Tool:** [tool and model]
+- **Date:** 2026-11-11
+- **Tool:** Claude (claude.ai chat)
 - **Task (why I used AI here):** turning my paper sketch into a first draft of `docs/data-model.md`. I wanted the AI to ask the questions, not make the design decisions.
 - **Prompt (verbatim):**
 
@@ -61,14 +63,14 @@ This log is a graded part of CA2. It feeds the AI Fluency declaration (Delegatio
 
 - **Date:** 2026-12-05
 - **Tool:** Claude (Opus 5.5)
-- **Task (why I used AI here):** [Seona: why you used AI to review the draft data model]
-- **Prompt (verbatim):** [paste]
+- **Task (why I used AI here):** I had a draft data model from the interview and the revised ERD (after speaking with Matt). I wanted a second pair of eyes to check it against the ERD and the Matt's guidance, and to help me write success criteria before building, as the brief asks.
+- **Prompt (verbatim):** (this sums up several messages in one chat) "Read my draft data-model.md and the lecturer's revised ERD (House_Checklist_ERD_Revised_Lecturer_12Nov2026.pdf, page 1 only). Check the tables, fields and rules match, and add the lecturer's guidance: the surveyor table is also the login, and a Project Manager approves or sends back checklists. Then draft success criteria for the app. Also write a .gitignore that keeps the course materials out of my public repo."
 - **What it produced:** revised `docs/data-model.md`, `docs/success-criteria.md`, root `.gitignore`
-- **Decision:** [Accepted / Modified / Rejected]
-- **Why:** [ ]
-- **What I checked:** [ ]
-- **Decisions the AI made that I did not specify:** [ ]
-- **Commit:** [ ]
+- **Decision:** Modified
+- **Why:** The structure matched the ERD, but I made the call on how the inspection type is set: it comes from the property's stage (Pre Works stage gives a Pre Works checklist, Works Completed gives Post Works), and an admin moves the stage on by hand.
+- **What I checked:** Read the data model against the ERD table by table, and checked the success criteria covered the attic journey end to end.
+- **Decisions the AI made that I did not specify:** Eircodes stored in capitals with no space; RESTRICT on every delete (properties are archived, not deleted); four measures created automatically when a checklist starts.
+- **Commit:** a32d89b "Add House Checklist data model, success criteria and AI-usage log"
 
 ---
 
@@ -77,18 +79,18 @@ This log is a graded part of CA2. It feeds the AI Fluency declaration (Delegatio
 - **Date:** 2026-12-05
 - **Tool:** Claude (Opus 5.5)
 - **Task (why I used AI here):** turning my finished `docs/data-model.md` into SQL. I had decided the tables, rules and the delete rule myself.
-- **Prompt (verbatim):** [paste what you asked; the agent worked from kit prompt `prompts/02-schema.md`]
+- **Prompt (verbatim):** (this sums up my request; the agent worked from the kit prompt `prompts/02-schema.md`) "Follow prompts/02-schema.md. Write schema/001_initial.sql from my docs/data-model.md, Phase 1 tables only, with RESTRICT on every foreign key as my delete rule says."
 - **What it produced:** `schema/001_initial.sql` with the six Phase 1 tables (app_user, scheme_property, house_checklist, checklist_measure, attic_insulation_area, photograph). RESTRICT on every foreign key.
-- **Decision:** [Accepted / Modified / Rejected, after checking field by field]
-- **Why:** [ ]
-- **What I checked:** [read it against docs/data-model.md field by field; ran `python tools/migrate.py app.db`; tried bad inserts with `tools/sql.py`]
+- **Decision:** Accepted, after checking it field by field
+- **Why:** Every table, field and rule matched my data model. The data model has more in it (later phases, notes), which is expected because the schema is Phase 1 only.
+- **What I checked:** read it against docs/data-model.md field by field; ran `python tools/migrate.py app.db`; tried bad inserts with `tools/sql.py`; ran tools/check_db.py, and later added a UNIQUE rule on Eircode (003) and length limits (004) after its warnings.
 - **Decisions the AI made that I did not specify:**
-  - Only Phase 1 tables in 001. Cavity wall goes in a new `002_...sql` when I build it, EWI and internal in later files.
+   - Only Phase 1 tables in 001. Cavity wall, EWI and internal insulation go in later numbered files (002 turned out to be the EWI webhook).
   - Table names in lower case with underscores (`app_user`, `scheme_property`...).
   - A database CHECK on the Eircode layout as well as the app's check.
   - `survey_date` defaults to today and must look like YYYY-MM-DD. `uploaded_at` defaults to the current time (UTC).
   - A Returned checklist's comment can't be blank or just spaces.
-- **Commit:** [ ]
+- **Commit:** 3fca2c5 "Add initial schema from data model (delete rule: RESTRICT)"
 
 ---
 
@@ -97,11 +99,11 @@ This log is a graded part of CA2. It feeds the AI Fluency declaration (Delegatio
 - **Date:** 2026-12-05
 - **Tool:** Claude (Opus 5.5)
 - **Task (why I used AI here):** writing `db.py`: one `get_connection()` with `PRAGMA foreign_keys = ON`, parameterised queries, and the business rules from my data model.
-- **Prompt (verbatim):** [paste]
+- **Prompt (verbatim):** (this sums up my request; the agent worked from the kit 'prompt 03-data-layer.md') "Follow prompt 03, but only the data layer for now, no Flask. Write db.py from my data model and schema: one get_connection() with foreign keys on, ? placeholders only, and the business rules from docs/data-model.md."
 - **What it produced:** `db.py` with functions for users, properties, checklists, measures, attic areas, photos and the review workflow. Business rules raise `RuleError` with a message for the user; a blocked delete raises `InUseError`; "not found" returns None or False.
-- **Decision:** [ ]
-- **Why:** [ ]
-- **What I checked:** [ran `python tools/check_db.py app.db --src .`; ran the tests]
+- **Decision:** Accepted
+- **Why:** It followed the AGENTS.md rules (one connection function, no SQL built from strings) and every business rule in my data model has a function and a test. I agreed with the extra decisions it made below.
+- **What I checked:** ran `python tools/check_db.py app.db --src .`; ran the tests
 - **Decisions the AI made that I did not specify:**
   - The rules about who can do what are checked in `db.py`: each function takes the id of the user doing it.
   - Only the surveyor who started a checklist can change or submit it, not any surveyor.
@@ -111,7 +113,7 @@ This log is a graded part of CA2. It feeds the AI Fluency declaration (Delegatio
   - Approving replaces the review comment with the PM's optional approval comment.
   - `db.py` stores a password hash it is given; hashing happens in the web layer later.
   - Not wired into Flask yet: there is no app at the repo root on this branch.
-- **Commit:** [ ]
+- **Commit:** 44f69e5 "Add db.py data layer (PRAGMA on, parameterised queries, business rules)"
 
 ---
 
@@ -120,13 +122,12 @@ This log is a graded part of CA2. It feeds the AI Fluency declaration (Delegatio
 - **Date:** 2026-12-05
 - **Tool:** Claude (Opus 5.5)
 - **Task (why I used AI here):** one test per database rule and per business rule, each trying bad data.
-- **Prompt (verbatim):** [paste]
+- **Prompt (verbatim):** (this sums up my request; the agent worked from the kit prompt `prompts/04-prove-it-tests.md`) "Follow prompt 04. Write tests that try bad data against every rule in my schema and every business rule in docs/data-model.md, plus a test that data survives reopening the file."
 - **What it produced:** `tests/test_constraints.py` (UNIQUE, CHECK, NOT NULL, foreign keys, RESTRICT, not found, persistence) and `tests/test_business_rules.py` (rules 1 to 8), sharing set-up in `tests/support.py`. 76 tests.
-- **Decision:** [ ]
-- **Why:** [ ]
-- **What I checked:** [ran `python -m unittest -v`]
-- **Decisions the AI made that I did not specify:** tests are split into two files (database rules, business rules) instead of one; one test documents that foreign keys are ignored without the PRAGMA.
-- **Commit:** [ ]
+- **Decision:** Accepted
+- **Why:** Each rule in my data model has a test that tries to break it, and all 76 passed. Since then the suite has grown to 113 as I added rules (Eircode, length limits, the web pages and the webhook).
+- **What I checked:** ran `python -m unittest -v`, read the test names against my list of rules
+- **Commit:** b883270 "Add constraint and business rule tests (76 tests)"
 
 ---
 
@@ -135,11 +136,11 @@ This log is a graded part of CA2. It feeds the AI Fluency declaration (Delegatio
 - **Date:** 2026-12-07
 - **Tool:** Claude (Opus 5.5)
 - **Task (why I used AI here):** building the Flask pages on top of `db.py`, so the app can be used and demoed, and so Week 6 has an interface to evaluate.
-- **Prompt (verbatim):** [paste]
+- **Prompt (verbatim):** (this sums up my request; the agent worked from the kit prompt `prompts/03-data-layer.md` and my docs) "Build a simple Flask app on top of db.py so I can use and demo it: log in as a surveyor or project manager, start a checklist, mark measures, add attic areas and photos, submit, and approve or return. Keep the design plain because I'll redesign it in Week 6."
 - **What it produced:** `app.py`, `templates/`, `seed.py`, `requirements.txt`, `README.md`, `tests/test_web.py`, and three read functions added to `db.py`.
-- **Decision:** [ ]
-- **Why:** [ ]
-- **What I checked:** [ran it, logged in as each role, did the attic journey, restart test, ran the tests]
+- **Decision:** Accepted for now. The layout will change in the Week 6 redesign.
+- **Why:** The whole attic journey works for both roles and the tests pass, but I don't like how it looks, so I took "before" screenshots for Week 6.
+- **What I checked:** ran it, logged in as each role, did the attic journey, restart test, ran the tests
 - **Decisions the AI made that I did not specify:**
   - Logins use a signed cookie (Flask session). `SECRET_KEY` comes from the environment; without it a random key is made at start-up, so everyone is logged out when the app restarts.
   - Passwords hashed with Werkzeug's `generate_password_hash`.
@@ -149,7 +150,67 @@ This log is a graded part of CA2. It feeds the AI Fluency declaration (Delegatio
   - The home page lists every property with its Pre and Post Works checklist; the PM also sees "Waiting for your review".
   - Plain HTML with a little CSS, kept simple on purpose so Week 6 can redesign it.
   - No CSRF protection on forms yet (for the Week 8 security work).
-- **Commit:** [ ]
+- **Commit:** d49379e "Add House Checklist Flask app (login, roles, attic journey, review)"
+
+---
+
+### Entry 7: Independent review of the Week 3 scaffold
+
+- **Date:** 2026-11-09
+- **Tool:** ChatGPT (GPT-6)
+- **Task (why I used AI here):** The Week 3 brief asks for the AI-generated scaffold to be reviewed by a different model. Haiku wrote it, so I used ChatGPT to review it.
+- **Prompt (verbatim):** I attached the scaffold as a zip and the specification, and wrote:
+
+  ```text
+  Review this Flask application for correctness, structure and security. List concrete problems with file and line. Do not rewrite it.
+  ```
+
+- **What it produced:** 8 findings with file, line and severity, a list of what was done well, and a priority order. No files changed.
+- **Decision:** Accepted all 8 findings after checking, but lowered the severity of two.
+- **Why:** Every finding was real when I checked it against the code. Rating debug mode and CSRF "High" was too much for an app that only runs on my laptop.
+- **What I checked:** Each finding against commit 28b7464, line by line. Compared it with the later Claude Opus review in `docs/week03-review.md`.
+- **Decisions the AI made that I did not specify:** It chose the severity levels and the priority order itself.
+- **Commit:** [added later, with this log update]
+
+---
+
+### Entry 8: UNIQUE rule on Eircode
+
+- **Date:** 2026-12-08
+- **Tool:** Claude (Opus 5.5)
+- **Task (why I used AI here):** `tools/check_db.py` warned that scheme_property had no UNIQUE rule. I decided the Eircode should be unique, because every Irish address has its own Eircode, so the same one twice means the same house was entered twice. I used AI to write the migration, the friendly error and the test.
+- **Prompt (verbatim):**
+
+  ```text
+  Add a UNIQUE rule on eircode in scheme_property as a new migration, schema/003_unique_eircode.sql. In db.py, make add_property raise a RuleError with a clear message if the Eircode is already used, so the form shows it instead of crashing. Add a test for it. Don't change anything else.
+  ```
+
+- **What it produced:** `schema/003_unique_eircode.sql` (a UNIQUE index on eircode), a change to `add_property` in `db.py`, and one new test in `tests/test_business_rules.py`.
+- **Decision:** Accepted
+- **Why:** It did exactly what I asked and nothing else.
+- **What I checked:** ran `python tools/migrate.py app.db` (003 applied), ran the tests (109 OK), ran `tools/check_db.py` (now shows "UNIQUE: eircode").
+- **Decisions the AI made that I did not specify:** the error message names the Eircode and says to check the house isn't already in the scheme; the new test types the Eircode as "n37 ab12" to prove a copy written differently is still caught.
+- **Commit:** 72ce87e "Add UNIQUE rule on Eircode after check_db warning"
+
+---
+
+### Entry 9: Length limits in the database
+
+- **Date:** 2026-12-09
+- **Tool:** Claude (Opus 5.5)
+- **Task (why I used AI here):** The Week 5 lab checklist says fields with limits need a rule in the database. My length limits were only in `db.py`, so anything writing to the database directly would skip them. ChatGPT's Week 3 review pointed out the same gap in the scaffold.
+- **Prompt (verbatim):**
+
+  ```text
+  The Week 5 lab checklist says fields with limits need a CHECK rule, but my text length limits are only in db.py (MAX_LENGTH). Add them to the database as a new migration, schema/004_length_limits.sql, using the same limits as db.py. Add tests that prove the database rejects a value that's too long even when it bypasses db.py. Make sure it works on my existing app.db. Don't change anything else, and tell me before you write anything if SQLite makes this awkward.
+  ```
+
+- **What it produced:** `schema/004_length_limits.sql` (triggers on four tables that refuse too-long text on insert and update) and four new tests in `tests/test_constraints.py`.
+- **Decision:** Modified
+- **Why:** The AI stopped and told me SQLite can't add a CHECK rule to a table that already exists. It gave me three options: triggers, rebuilding the tables, or leaving it. I chose triggers because they work on my existing database with the least risk. The downside is that check_db.py doesn't count them as CHECK rules.
+- **What I checked:** the new tests fail without 004 and pass with it; ran `python tools/migrate.py app.db` (004 applied); ran the tests (113 OK); a 201-character address was refused with "Address must be 200 characters or fewer".
+- **Decisions the AI made that I did not specify:** both insert and update are covered; the error messages use the same wording as the app; one test checks that db.py and the database list the same fields, so the two can't drift apart.
+- **Commit:** a991c78 "Enforce text length limits in the database with triggers"
 
 ---
 

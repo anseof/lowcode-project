@@ -86,6 +86,13 @@ class TestRule2OnlyProjectManagerManagesProperties(DatabaseTestCase):
         with self.assertRaises(db.RuleError):
             db.add_property(self.pm, "HC-0002", "A Person", "1 Road", "12345", db_path=self.db_path)
 
+    def test_same_eircode_twice_refused_with_friendly_message(self):
+        # The first property (self.ref) already has N37AB12; typed differently it is still the same code
+        with self.assertRaises(db.RuleError) as caught:
+            db.add_property(self.pm, "HC-0002", "A Person", "1 Road", "n37 ab12", db_path=self.db_path)
+        self.assertIn("N37AB12", str(caught.exception))
+        self.assertIsNone(db.get_property("HC-0002", db_path=self.db_path))
+
 
 class TestRule3OnlySurveyorEdits(DatabaseTestCase):
     def test_project_manager_cannot_start_checklist(self):

@@ -172,12 +172,20 @@ def add_property(acting_user_id, property_reference, homeowner_name, address, ei
                   address=address, project_manager=project_manager)
     with closing(get_connection(db_path)) as conn, conn:
         _require_role(conn, acting_user_id, PROJECT_MANAGER, "add a property")
-        conn.execute(
-            "INSERT INTO scheme_property "
-            "(property_reference, homeowner_name, address, eircode, project_manager) "
-            "VALUES (?, ?, ?, ?, ?)",
-            (property_reference, homeowner_name, address, eircode, project_manager),
-        )
+        try:
+            conn.execute(
+                "INSERT INTO scheme_property "
+                "(property_reference, homeowner_name, address, eircode, project_manager) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (property_reference, homeowner_name, address, eircode, project_manager),
+            )
+        except sqlite3.IntegrityError as error:
+            # schema/003_unique_eircode.sql: one property per Eircode
+            if "scheme_property.eircode" in str(error):
+                raise RuleError(
+                    f"Eircode {eircode} is already used by another property. "
+                    "Check this house isn't already in the scheme.") from error
+            raise
     return property_reference
 
 
