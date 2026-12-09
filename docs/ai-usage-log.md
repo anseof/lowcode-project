@@ -272,7 +272,7 @@ This log is a graded part of CA2. It feeds the AI Fluency declaration (Delegatio
 - **Why:** it matched the spec and kept every route and field name, but testing it showed two things I wanted better: the Area drop-down started on "(none)" with only one area, and the full photo form stayed open after the first photo.
 - **What I checked:** ran the tests on my machine; as a surveyor on HC-0004, marked attic Applicable, added an area and a photo, and checked the messages, the photo preview, the drop-down and "Add another photo".
 - **Decisions the AI made that I did not specify:** Tailwind loads from a CDN (to swap for a built CSS file before the live site); shared styles in one file, `_ui.html`; "Add property" moved from the top bar to a blue button on the properties page; attic areas and properties are cards on every screen size; the selected Applicable button is dark grey with a ✓ so it doesn't compete with the blue Submit; Archive, Remove and Delete are red outlines; the photo form no longer keeps old values when the page is refreshed.
-- **Commit:** [add after committing]
+- **Commit:** 7d15665 "Tailwind redesign from the Week 6 UI spec, with AI log Entry 12"
 
 ---
 

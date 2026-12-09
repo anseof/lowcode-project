@@ -76,11 +76,22 @@ Lines marked *(code)* need a change in `app.py` or `db.py` as well as the templa
 
 ## 3. Accessibility checks
 
-[to do: keyboard only, contrast, landmarks and labels, zoom to 200%]
+Checked on 2026-12-09 after the Tailwind redesign (commit 7d15665).
+
+| Check | Result | What I found |
+|---|---|---|
+| Keyboard only | Pass | I went through a whole journey with only Tab, Shift+Tab, Enter, Space and the arrow keys, from logging in as the surveyor to the PM's review. I could reach and use everything, and the focus outline was always visible. I made the outline thicker (3px to 4px) so it's easier to spot. |
+| Contrast (4.5:1) | Pass after one fix | Body and help text 10.34:1, white on the blue button 6.82:1, Returned pill 13.59:1. DevTools gave no figure for the green "Done:" message; worked out from the Tailwind colours it's about 14:1. **Fail:** the grey hint inside empty boxes (e.g. "Main attic") was about 3.4:1. I darkened it to about 7.6:1. |
+| Landmarks and labels | Pass | `header`, `nav`, `main` and `footer` are all there (the login page has no `nav`, since nobody is logged in). I clicked every label on the login, add property, attic area, photo and review forms, including each Yes and No, and each one moved to its field. The tests also check every field on every page has a label. |
+| Zoom to 200% | Pass | Checklist, attic form and properties pages: nothing cut off or overlapping, and no sideways scrolling. |
+| 375px wide and tablet | Pass | At 375px (iPhone SE) everything is one column. On a tablet (iPad Mini) the m² boxes and Yes/No questions sit in pairs. |
 
 ## 4. What I fixed
 
-[to do]
+- Focus outline made thicker, from the keyboard check.
+- Grey hint text darkened to pass contrast.
+- From testing the new design: with only one attic area, the photo's Area drop-down now starts on it.
+- From testing the new design: once a measure has a photo, the upload form folds away behind an "Add another photo" button.
 
 ## 5. What I could not fix, and why
 

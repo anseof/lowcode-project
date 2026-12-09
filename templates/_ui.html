@@ -3,7 +3,7 @@
     Change a style here and it changes everywhere. -#}
 
 {#- Visible focus ring for every link, button and input (spec: focus states visible). -#}
-{% set focus = "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-blue-950" %}
+{% set focus = "focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-blue-950" %}
 
 {#- The one main action on a screen: filled blue. -#}
 {% set primary = "inline-flex items-center justify-center rounded-md bg-blue-700 px-5 py-2.5 font-semibold text-white hover:bg-blue-800 " ~ focus %}
@@ -17,7 +17,7 @@
 
 {% set link = "font-medium text-blue-800 underline underline-offset-2 hover:text-blue-950 " ~ focus %}
 {% set label = "block font-medium text-slate-900" %}
-{% set input = "mt-1 block w-full rounded-md border border-slate-500 bg-white px-3 py-2 text-base text-slate-900 " ~ focus %}
+{% set input = "mt-1 block w-full rounded-md border border-slate-500 bg-white px-3 py-2 text-base text-slate-900 placeholder:text-slate-600 " ~ focus %}
 {% set help = "mt-1 text-sm text-slate-700" %}
 {% set card = "rounded-lg border border-slate-300 bg-white p-4 shadow-sm sm:p-6" %}
 {% set h2 = "text-2xl font-bold text-slate-900" %}
