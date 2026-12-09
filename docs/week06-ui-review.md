@@ -1,0 +1,62 @@
+# Week 6: UI review
+
+## 1. Heuristic evaluation (before the redesign)
+
+Scored on 2026-12-09 against Nielsen's 10 usability heuristics, by using the app as a surveyor and as a project manager (HC-0004 and HC-0005, invented properties). Only the attic journey exists so far, so the scores cover that. Before screenshots: `docs/screenshots/before/`.
+
+| Heuristic | Score /5 | Evidence |
+|---|---|---|
+| Visibility of system status | 2 | Some actions confirm (submit, attic area, photo), but the messages are small outlined text and I missed two of them while testing. Marking a measure gives no message and no hint of the next step (add an area and a photo). |
+| Match to the real world | 4 | Labels use surveyor language (Pre Works, Applicable, attic hatch). But attic areas are an open list with "Add attic area", when on site it's nearly always one attic, sometimes an extension. The flow doesn't match how an inspection goes. |
+| User control and freedom | 2 | Measures can be switched back, and attic areas can be removed. But there's no way to delete a photo, so a wrong photo stays and also stops the measure going back to Not Applicable. The attic area form has a Cancel link. Once submitted, the surveyor can't withdraw it and has to wait for the PM to return it. |
+| Consistency and standards | 4 | Save buttons, drop-downs and Yes/No choices look and behave the same on every form. "Add attic area" starts an action but is a plain link, not a button. Cavity, EWI and internal pages aren't built yet, so this score covers the attic journey only. |
+| Error prevention | 3 | The attic form blocks blanks, negative numbers and missing Yes/No before saving. The photo picker can be switched to "All files"; a PDF is refused on upload, but only with an easy-to-miss message. Submit doesn't check that an Applicable attic has at least one area, so an incomplete checklist can be sent for review. |
+| Recognition rather than recall | 3 | Properties are picked from a list, the checklist page names the house at the top, and the PM sees areas, measurements and photos on one page. But the attic area form doesn't say which property it's for, and a photo's "Area" is typed from memory instead of picked from the areas already added (my test photo says "Main Area" for an area called "Main attic"). |
+| Flexibility and efficiency of use | 2 | Each measure needs two steps (choose Applicable/Not Applicable, then Save), when one tap per measure would do. The surveyor then has to click "Add attic area" instead of the first area form opening as soon as attic is marked Applicable (with a button for another area if there is one). Photos can be uploaded before the area questions are answered; with the area form shown first, photos would naturally come last. |
+| Aesthetic and minimalist design | 3 | Not cluttered, but everything has the same visual weight: no colour, so status and the next action don't stand out. Measures use drop-downs where tapping the relevant ones would be quicker to scan. The attic form is one long column: each Yes/No is a boxed group with the options stacked, and short related questions (like the m² fields) could sit side by side. |
+| Help users recover from errors | 3 | Messages mostly say what to fix ("Add at least one photo for: Attic Insulation"). Form pop-ups appear next to the field but use the browser's wording ("greater than or equal to 0.1"), show one at a time and disappear. Messages from the app appear at the top of the page in small outlined text and are easy to miss: I didn't see that my PDF had been refused. |
+| Help and documentation | 1 | There's no help anywhere: no hints on the fields, no explanation of what "Applicable" means for each measure or how to measure insulation depth, and nothing says a photo is needed for every Applicable measure until submit fails. A new surveyor would need training before using it. |
+
+**Total: 27 / 50.** The weakest areas are visibility of system status, user control (photos can't be deleted), efficiency, and help (none at all).
+
+### Problems that need more than new templates
+
+The redesign is meant to change the look, not the routes. These came up during the evaluation and need code changes as well:
+
+- **Submit doesn't check for an attic area (bug).** The submit rule checks that every measure is marked and every Applicable measure has a photo, but not that an Applicable attic has at least one area. I submitted a checklist with a photo and no area. Business rule fix in `db.py`, with a test.
+- **No way to delete a photo.** A wrong photo can't be removed, and because a measure can't go back to Not Applicable while it has photos, it also locks the measure.
+- **No way to withdraw a submitted checklist.** The surveyor has to ask the PM to return it.
+
+### Ideas for the UI specification
+
+From the scores above:
+
+- One tap per measure: Applicable / Not Applicable buttons instead of a drop-down plus Save.
+- When attic is marked Applicable, open the first attic area form straight away, with a smaller "Add another area (e.g. extension)" button. On site it's nearly always one attic, sometimes an extension.
+- Page order follows the inspection: mark the measure, fill in the area(s), then photos last.
+- Show which property and checklist on every form.
+- Pick the photo's area from the areas already added, instead of typing it.
+- Bigger, coloured messages that are hard to miss, plus a "what to do next" hint after each step.
+- Colour for status and for the main action, with text as well, never colour alone.
+- Yes/No side by side; short related fields side by side on wider screens.
+- Short help text on fields, e.g. what Applicable means and how to measure insulation depth.
+
+## 2. UI specification
+
+[to do]
+
+## 3. Accessibility checks
+
+[to do: keyboard only, contrast, landmarks and labels, zoom to 200%]
+
+## 4. What I fixed
+
+[to do]
+
+## 5. What I could not fix, and why
+
+[to do]
+
+## 6. Scores after the redesign (stretch)
+
+[to do]
