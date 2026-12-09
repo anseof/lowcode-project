@@ -315,6 +315,14 @@ class TestWeek6Redesign(WebTestCase):
         self.assertNotIn(b'<details class="mt-4" open>', page)
         self.assertIn(b"Add another photo", page)
 
+    def test_submit_asks_first(self):
+        self.as_surveyor()
+        checklist = self.start()
+        page = self.client.get(f"/checklists/{checklist}").data
+        self.assertIn(b"Submit HC-0001 for review?", page)
+        self.assertIn(b"Yes, submit", page)
+        self.assertIn(f'action="/checklists/{checklist}/submit"'.encode(), page)
+
     def test_status_is_shown_as_text(self):
         self.as_surveyor()
         checklist = self.start()

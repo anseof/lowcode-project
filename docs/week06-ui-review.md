@@ -98,7 +98,7 @@ Checked on 2026-12-09 after the Tailwind redesign (commit 7d15665).
 
 ## 5. What I could not fix, and why
 
-- **A surveyor can't withdraw a submitted checklist.** Found in the heuristic review (user control and freedom). Withdrawing needs a new status change in the review workflow, with its own rules and tests (who can withdraw, and until when), so it's more than a template change. For now the surveyor asks the PM to return it.
+- **A surveyor can't withdraw a submitted checklist.** Found in the heuristic review (user control and freedom). When I re-scored, I decided not to build this: once a checklist is submitted, the surveyor shouldn't change it, and the PM returns it if something needs fixing. Instead, pressing Submit for review now asks "Submit HC-0004 for review? You won't be able to change it until the Project Manager returns it." and only "Yes, submit" sends it.
 - **Tailwind loads from a CDN.** The browser build is meant for trying things out, not a live site: every page needs the internet, and the styles are worked out in the browser each time. Before the app goes live for CA2, I'll switch to a built CSS file.
 - **The redesign only covers the attic.** Cavity wall, EWI and internal insulation don't have area forms yet, so for those measures the photo's Area is still typed, not picked from a list. They'll be built in the new design next.
 

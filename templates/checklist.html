@@ -138,9 +138,18 @@
 {% if can_edit %}
 <section class="{{ ui.card }}">
   <p class="text-slate-700">Submit when every measure is marked, each Applicable measure has its areas and at least one photo, and each attic area has a photo of its own.</p>
-  <form method="post" action="{{ url_for('submit', checklist_id=checklist.checklist_id) }}" class="mt-3">
-    <button type="submit" class="{{ ui.primary }}">Submit for review</button>
-  </form>
+  {# Week 6 re-score: ask before submitting, since the surveyor can't change it afterwards. #}
+  <details class="mt-3">
+    <summary class="{{ ui.primary }} w-fit cursor-pointer list-none [&::-webkit-details-marker]:hidden">Submit for review</summary>
+    <div class="mt-3 rounded-md border border-blue-700 bg-blue-50 p-4 text-blue-950">
+      <p class="font-semibold">Submit {{ checklist.property_reference }} for review?</p>
+      <p>You won't be able to change it until the Project Manager returns it.</p>
+      <form method="post" action="{{ url_for('submit', checklist_id=checklist.checklist_id) }}" class="mt-3 flex flex-wrap items-center gap-4">
+        <button type="submit" class="{{ ui.primary }}">Yes, submit</button>
+        <a class="{{ ui.link }}" href="{{ url_for('show_checklist', checklist_id=checklist.checklist_id) }}">Not yet</a>
+      </form>
+    </div>
+  </details>
 </section>
 {% endif %}
 
