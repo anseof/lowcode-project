@@ -432,12 +432,20 @@ def update_attic_area(surveyor_id, attic_area_id, db_path=None, **fields):
     values = [fields.get(name) for name in ATTIC_FIELDS]
     with closing(get_connection(db_path)) as conn, conn:
         area = conn.execute(
-            "SELECT checklist_measure_id FROM attic_insulation_area WHERE attic_area_id = ?",
+            "SELECT checklist_measure_id, area_name FROM attic_insulation_area WHERE attic_area_id = ?",
             (attic_area_id,),
         ).fetchone()
         if area is None:
             return False
         _require_editable(_checklist_for_measure(conn, area["checklist_measure_id"]), surveyor_id)
+        # Business rule 10: photos name their area by text, so a rename carries over to them.
+        new_name = fields.get("area_name")
+        if new_name and new_name != area["area_name"]:
+            conn.execute(
+                "UPDATE photograph SET area_label = ? "
+                "WHERE checklist_measure_id = ? AND area_label = ?",
+                (new_name, area["checklist_measure_id"], area["area_name"]),
+            )
         conn.execute(
             "UPDATE attic_insulation_area SET area_name = ?, attic_insulation_m2 = ?, "
             "existing_attic_depth_mm = ?, roof_vents_required = ?, soffit_vents_required = ?, "
@@ -450,14 +458,22 @@ def update_attic_area(surveyor_id, attic_area_id, db_path=None, **fields):
 
 
 def delete_attic_area(surveyor_id, attic_area_id, db_path=None):
+    """Business rule 10: refused while photos are labelled with this area's name,
+    so a photo is never left pointing at an area that's gone."""
     with closing(get_connection(db_path)) as conn, conn:
         area = conn.execute(
-            "SELECT checklist_measure_id FROM attic_insulation_area WHERE attic_area_id = ?",
+            "SELECT checklist_measure_id, area_name FROM attic_insulation_area WHERE attic_area_id = ?",
             (attic_area_id,),
         ).fetchone()
         if area is None:
             return False
         _require_editable(_checklist_for_measure(conn, area["checklist_measure_id"]), surveyor_id)
+        photos = conn.execute(
+            "SELECT COUNT(*) FROM photograph WHERE checklist_measure_id = ? AND area_label = ?",
+            (area["checklist_measure_id"], area["area_name"]),
+        ).fetchone()[0]
+        if photos:
+            raise RuleError(f"Delete the photos of {area['area_name']} first, then remove the area.")
         conn.execute("DELETE FROM attic_insulation_area WHERE attic_area_id = ?", (attic_area_id,))
         return True
 
@@ -521,7 +537,7 @@ def list_photographs(checklist_measure_id, db_path=None):
 
 def submit_checklist(surveyor_id, checklist_id, db_path=None):
     """Business rule 5: every measure marked, an Applicable attic has an area,
-    every Applicable measure has a photo.
+    every Applicable measure has a photo, and every attic area has a photo of its own.
     Returns False if there is no such checklist."""
     with closing(get_connection(db_path)) as conn, conn:
         checklist = conn.execute(
@@ -542,6 +558,10 @@ def submit_checklist(surveyor_id, checklist_id, db_path=None):
             "WHERE m.checklist_id = ? AND m.applicability = 'Applicable' "
             "AND NOT EXISTS (SELECT 1 FROM photograph AS p "
             "                WHERE p.checklist_measure_id = m.checklist_measure_id) "
+            # An attic with areas is covered by the per-area check below, which names
+            # every area still needing a photo in one message.
+            "AND NOT EXISTS (SELECT 1 FROM attic_insulation_area AS a "
+            "                WHERE a.checklist_measure_id = m.checklist_measure_id) "
             "ORDER BY m.checklist_measure_id",
             (checklist_id,))]
         if no_photo:
@@ -558,6 +578,20 @@ def submit_checklist(surveyor_id, checklist_id, db_path=None):
         if attic_without_area:
             raise RuleError("Add at least one attic area before you submit: "
                             "Attic Insulation is marked Applicable but has no areas.")
+        # Week 6 testing: an extension is really another attic, so each area needs its own
+        # photo, matched by the photo's Area label.
+        area_without_photo = [r["area_name"] for r in conn.execute(
+            "SELECT a.area_name FROM attic_insulation_area AS a "
+            "JOIN checklist_measure AS m ON m.checklist_measure_id = a.checklist_measure_id "
+            "WHERE m.checklist_id = ? "
+            "AND NOT EXISTS (SELECT 1 FROM photograph AS p "
+            "                WHERE p.checklist_measure_id = a.checklist_measure_id "
+            "                AND p.area_label = a.area_name) "
+            "ORDER BY a.attic_area_id",
+            (checklist_id,))]
+        if area_without_photo:
+            raise RuleError("Add a photo of each attic area, with that area picked as the "
+                            "photo's Area. Still to do: " + ", ".join(area_without_photo) + ".")
         conn.execute(
             "UPDATE house_checklist SET status = 'Submitted' WHERE checklist_id = ?",
             (checklist_id,),

@@ -162,6 +162,37 @@ class TestRule5SubmitRule(DatabaseTestCase):
                                  db_path=self.db_path)
         self.assertTrue(db.submit_checklist(self.surveyor, checklist, db_path=self.db_path))
 
+    def test_every_attic_area_needs_its_own_photo(self):
+        # Week 6 testing: an extension is really another attic.
+        checklist = self.ready_to_submit()  # Main attic has a photo
+        attic = self.measure_id(checklist)
+        db.add_attic_area(self.surveyor, attic, db_path=self.db_path,
+                          **{**GOOD_ATTIC, "area_name": "Extension"})
+        db.add_photograph(self.surveyor, attic, "photos/ext-wrong.jpg", photo_caption="Hatch",
+                          db_path=self.db_path)  # a photo, but not labelled Extension
+        with self.assertRaises(db.RuleError) as caught:
+            db.submit_checklist(self.surveyor, checklist, db_path=self.db_path)
+        self.assertIn("Still to do: Extension.", str(caught.exception))
+        db.add_photograph(self.surveyor, attic, "photos/ext.jpg", area_label="Extension",
+                          db_path=self.db_path)
+        self.assertTrue(db.submit_checklist(self.surveyor, checklist, db_path=self.db_path))
+
+    def test_with_no_photos_every_area_is_named_at_once(self):
+        # Week 6 testing: the first message only said "Attic Insulation", then named the
+        # extension after the main attic's photo was added.
+        checklist = self.start()
+        for measure in db.list_measures(checklist, db_path=self.db_path):
+            value = "Applicable" if measure["measure"] == "Attic Insulation" else "Not Applicable"
+            db.set_applicability(self.surveyor, measure["checklist_measure_id"], value,
+                                 db_path=self.db_path)
+        attic = self.measure_id(checklist)
+        for name in ("Main attic", "Extension"):
+            db.add_attic_area(self.surveyor, attic, db_path=self.db_path,
+                              **{**GOOD_ATTIC, "area_name": name})
+        with self.assertRaises(db.RuleError) as caught:
+            db.submit_checklist(self.surveyor, checklist, db_path=self.db_path)
+        self.assertIn("Still to do: Main attic, Extension.", str(caught.exception))
+
 
 class TestRule6AreasOnlyUnderMatchingApplicableMeasure(DatabaseTestCase):
     def test_attic_area_refused_when_not_applicable(self):
@@ -329,6 +360,41 @@ class TestRule9PhotoNeedsAreaOrCaption(DatabaseTestCase):
         self.assertEqual(len(db.list_photographs(self.attic, db_path=self.db_path)), 2)
 
 
+class TestRule10AreaPhotosStayLinked(DatabaseTestCase):
+    """Week 6 testing: removing an extension left its photo labelled with a missing area."""
+
+    def setUp(self):
+        super().setUp()
+        self.attic = self.make_attic_applicable(self.start())
+        self.area = db.add_attic_area(self.surveyor, self.attic, db_path=self.db_path,
+                                      **{**GOOD_ATTIC, "area_name": "Extension"})
+        self.photo = db.add_photograph(self.surveyor, self.attic, "photos/ext.jpg",
+                                       area_label="Extension", db_path=self.db_path)
+
+    def test_area_with_photos_cannot_be_removed(self):
+        with self.assertRaises(db.RuleError) as caught:
+            db.delete_attic_area(self.surveyor, self.area, db_path=self.db_path)
+        self.assertIn("Delete the photos of Extension first", str(caught.exception))
+        self.assertIsNotNone(db.get_attic_area(self.area, db_path=self.db_path))
+
+    def test_area_can_be_removed_once_its_photos_are_deleted(self):
+        db.delete_photograph(self.surveyor, self.photo, db_path=self.db_path)
+        self.assertTrue(db.delete_attic_area(self.surveyor, self.area, db_path=self.db_path))
+
+    def test_photos_of_other_areas_do_not_block(self):
+        db.add_photograph(self.surveyor, self.attic, "photos/main.jpg", area_label="Main attic",
+                          db_path=self.db_path)
+        main = db.add_attic_area(self.surveyor, self.attic, db_path=self.db_path,
+                                 **{**GOOD_ATTIC, "area_name": "Back bedroom attic"})
+        self.assertTrue(db.delete_attic_area(self.surveyor, main, db_path=self.db_path))
+
+    def test_renaming_an_area_renames_its_photos(self):
+        db.update_attic_area(self.surveyor, self.area, db_path=self.db_path,
+                             **{**GOOD_ATTIC, "area_name": "Rear extension"})
+        photo = db.get_photograph(self.photo, db_path=self.db_path)
+        self.assertEqual(photo["area_label"], "Rear extension")
+
+
 class TestDeletePhoto(DatabaseTestCase):
     """Week 6 review: a wrong photo can be removed while the checklist is Draft or Returned."""
 
@@ -365,6 +431,8 @@ class TestDeletePhoto(DatabaseTestCase):
                 db.set_applicability(self.surveyor, measure["checklist_measure_id"], "Not Applicable",
                                      db_path=self.db_path)
         db.add_attic_area(self.surveyor, self.attic, db_path=self.db_path, **GOOD_ATTIC)
+        db.add_photograph(self.surveyor, self.attic, "photos/HC-0001/1/main.jpg",
+                          area_label="Main attic", db_path=self.db_path)  # each area needs one
         db.submit_checklist(self.surveyor, self.checklist, db_path=self.db_path)
         with self.assertRaises(db.RuleError):
             db.delete_photograph(self.surveyor, self.photo, db_path=self.db_path)

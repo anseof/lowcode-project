@@ -92,6 +92,8 @@ Checked on 2026-12-09 after the Tailwind redesign (commit 7d15665).
 - Grey hint text darkened to pass contrast.
 - From testing the new design: with only one attic area, the photo's Area drop-down now starts on it.
 - From testing the new design: once a measure has a photo, the upload form folds away behind an "Add another photo" button.
+- From testing the new design: removing an attic area while photos are labelled with it is now refused ("Delete the photos of Extension first"), and renaming an area renames its photos' labels too. Before, removing my test extension left its photo behind, labelled with an area that no longer existed. This is business rule 10 in `docs/data-model.md`.
+- From testing the new design: submit now needs a photo of every attic area, picked in the photo's Area. An extension is really another attic, so one photo for the whole attic wasn't enough (business rule 5).
 - Help text: wrote what Applicable means for each measure. I left out help on insulation depth because surveyors already know how to measure it, so that spec line was dropped.
 
 ## 5. What I could not fix, and why

@@ -144,7 +144,8 @@ class TestAtticJourney(WebTestCase):
         self.assertEqual(db.get_checklist(checklist)["status"], "Draft")
 
         self.client.post(f"/measures/{attic}/photos", data={
-            "photo": (io.BytesIO(PNG), "attic.png"), "photo_caption": "Existing insulation"},
+            "photo": (io.BytesIO(PNG), "attic.png"), "area_label": "Main attic",
+            "photo_caption": "Existing insulation"},
             content_type="multipart/form-data")
         photos = db.list_photographs(attic)
         self.assertEqual(len(photos), 1)
