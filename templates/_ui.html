@@ -34,11 +34,10 @@
 <span class="inline-block rounded-full border px-3 py-0.5 text-sm font-semibold {{ colours.get(status, 'bg-slate-100 text-slate-900 border-slate-500') }}">{{ status }}</span>
 {%- endmacro %}
 
-{#- Help text. Seona writes these: replace each [Help: ...] placeholder with the real wording. -#}
+{#- Help text under each measure's Applicable / Not Applicable buttons (wording: Seona). -#}
 {% set measure_help = {
-    "Attic Insulation": "[Help: what Applicable means for attic insulation]",
-    "Cavity Wall Insulation": "[Help: what Applicable means for cavity wall insulation]",
-    "External Wall Insulation": "[Help: what Applicable means for external wall insulation]",
-    "Internal Wall Insulation": "[Help: what Applicable means for internal wall insulation]",
+    "Attic Insulation": "Applicable if this measure is planned for the house (check with the PM if you've been asked to add it) and you can see it's needed. Not Applicable if it isn't planned, or what you see on site rules it out.",
+    "Cavity Wall Insulation": "Applicable if this measure is planned for the house (check with the PM if you've been asked to add it) and you can see it's needed. Not Applicable if it isn't planned, or what you see on site rules it out.",
+    "External Wall Insulation": "Applicable if this measure is planned for the house (check with the PM if you've been asked to add it) and you can see it's needed. Not Applicable if it isn't planned, or what you see on site rules it out.",
+    "Internal Wall Insulation": "Applicable if this measure is planned for the house (check with the PM if you've been asked to add it) and you can see it's needed. Not Applicable if it isn't planned, or what you see on site rules it out.",
 } %}
-{% set depth_help = "[Help: how to measure the existing insulation depth]" %}

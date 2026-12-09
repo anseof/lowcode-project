@@ -92,6 +92,7 @@ Checked on 2026-12-09 after the Tailwind redesign (commit 7d15665).
 - Grey hint text darkened to pass contrast.
 - From testing the new design: with only one attic area, the photo's Area drop-down now starts on it.
 - From testing the new design: once a measure has a photo, the upload form folds away behind an "Add another photo" button.
+- Help text: wrote what Applicable means for each measure. I left out help on insulation depth because surveyors already know how to measure it, so that spec line was dropped.
 
 ## 5. What I could not fix, and why
 

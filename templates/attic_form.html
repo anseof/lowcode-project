@@ -21,8 +21,7 @@
       </div>
       <div>
         <label for="existing_attic_depth_mm" class="{{ ui.label }}">Existing insulation depth (mm)</label>
-        <input id="existing_attic_depth_mm" name="existing_attic_depth_mm" type="number" step="1" min="0" inputmode="numeric" value="{{ form.existing_attic_depth_mm or '' }}" required aria-describedby="depth-help" class="{{ ui.input }}">
-        <p id="depth-help" class="{{ ui.help }}">{{ ui.depth_help }}</p>
+        <input id="existing_attic_depth_mm" name="existing_attic_depth_mm" type="number" step="1" min="0" inputmode="numeric" value="{{ form.existing_attic_depth_mm or '' }}" required class="{{ ui.input }}">
       </div>
       <div>
         <label for="sloping_ceiling_insulation_m2" class="{{ ui.label }}">Sloping ceiling insulation (m², optional)</label>
