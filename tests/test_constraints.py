@@ -51,9 +51,9 @@ class TestUniqueRules(DatabaseTestCase):
     def test_same_photo_file_twice_rejected(self):
         checklist = self.start()
         attic = self.make_attic_applicable(checklist)
-        db.add_photograph(self.surveyor, attic, "photos/a.jpg", db_path=self.db_path)
+        db.add_photograph(self.surveyor, attic, "photos/a.jpg", photo_caption="Test photo", db_path=self.db_path)
         with self.assertRaises(sqlite3.IntegrityError):
-            db.add_photograph(self.surveyor, attic, "photos/a.jpg", db_path=self.db_path)
+            db.add_photograph(self.surveyor, attic, "photos/a.jpg", photo_caption="Test photo", db_path=self.db_path)
 
 
 class TestCheckRules(DatabaseTestCase):
@@ -241,7 +241,7 @@ class TestDeleteRuleRestrict(DatabaseTestCase):
     def test_measure_with_photo_cannot_be_deleted(self):
         checklist = self.start()
         attic = self.make_attic_applicable(checklist)
-        db.add_photograph(self.surveyor, attic, "photos/a.jpg", db_path=self.db_path)
+        db.add_photograph(self.surveyor, attic, "photos/a.jpg", photo_caption="Test photo", db_path=self.db_path)
         with closing_conn(self) as conn, self.assertRaises(sqlite3.IntegrityError):
             conn.execute("DELETE FROM checklist_measure WHERE checklist_measure_id = ?", (attic,))
 
@@ -291,7 +291,7 @@ class TestLengthLimitsInDatabase(DatabaseTestCase):
         checklist = self.start()
         attic = self.make_attic_applicable(checklist)
         db.add_attic_area(self.surveyor, attic, db_path=self.db_path, **GOOD_ATTIC)
-        db.add_photograph(self.surveyor, attic, "photos/HC-0001/1/attic-1.jpg", db_path=self.db_path)
+        db.add_photograph(self.surveyor, attic, "photos/HC-0001/1/attic-1.jpg", photo_caption="Test photo", db_path=self.db_path)
 
     def test_every_limit_in_db_py_is_also_in_the_database(self):
         self.assertEqual(set(UPDATE_SQL), set(db.MAX_LENGTH))

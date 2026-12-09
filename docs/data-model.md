@@ -111,8 +111,8 @@ Table-level rule: UNIQUE (checklist_id, measure). All four rows are created auto
 | photograph_id | INTEGER | yes | PRIMARY KEY | 1 |
 | checklist_measure_id | INTEGER | yes | NOT NULL, FOREIGN KEY to Checklist Measure | 1 |
 | file_location | TEXT | yes | NOT NULL, UNIQUE. Path of the stored image file | photos/HC-0001/1/attic-1.jpg |
-| area_label | TEXT | no | optional free text, e.g. which attic space | Main attic |
-| photo_caption | TEXT | no | | Existing insulation depth |
+| area_label | TEXT | no | which area the photo shows. Area or caption is required (rule 9) | Main attic |
+| photo_caption | TEXT | no | Area or caption is required (rule 9) | Existing insulation depth |
 | uploaded_at | TEXT | yes | NOT NULL, ISO timestamp set automatically | 2026-11-11T10:42:00Z |
 
 Photos link to the measure, not to a single area. Linking to an individual area is optional, through `area_label`.
@@ -139,6 +139,7 @@ Photos link to the measure, not to a single area. Linking to an individual area 
 6. Areas can only be added under a measure that is Applicable, and only of the matching type (attic areas under Attic Insulation).
 7. Only a Project Manager can **Approve** or **Return** a Submitted checklist. Returning needs a comment. A Returned checklist goes back to the surveyor to fix and resubmit, not a new checklist.
 8. An Approved checklist cannot be edited.
+9. Every photo needs an Area or a Caption (or both), so it says what it shows. A photo with both blank is refused (added in the Week 6 redesign).
 
 ## Relationships
 
@@ -283,6 +284,7 @@ Page 2 of the ERD ("wider scope"): General Checklist, Heat Pump, Rooms, Radiator
 | 2026-12-05 | Added `is_archived` to Scheme Property; Internal Drylining became Internal Wall Insulation (Phase 3) | Archiving is how a property leaves the programme without breaking my RESTRICT rule. Drylining fields weren't defined yet |
 | 2026-12-07 | Nothing changed in the schema after the 76 constraint and rule tests passed | Testing showed the database rejects an Eircode typed with a space, so the app has to tidy it before saving, which it does |
 | 2026-12-09 | Submit now needs at least one attic area when Attic Insulation is Applicable, and a surveyor can delete a photo while the checklist is Draft or Returned | My Week 6 review: I submitted a checklist with a photo and no attic area, and a wrong photo couldn't be removed (it also stopped the measure going back to Not Applicable) |
+| 2026-12-09 | Every photo needs an Area or a Caption (rule 9) | My Week 6 review: with both left blank, a photo has nothing under it to say what it shows |
 
 ## Bad insert tests (tools/sql.py)
 

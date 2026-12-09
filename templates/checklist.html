@@ -1,92 +1,162 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui %}
 {% block title %}{{ checklist.property_reference }} {{ checklist.inspection_type }}{% endblock %}
 {% block content %}
-<h2>{{ checklist.property_reference }}: {{ checklist.inspection_type }} checklist</h2>
-<p>{{ checklist.address }} · Surveyor: {{ checklist.surveyor_name }} · Started {{ checklist.survey_date }}</p>
-<p><strong>Status: {{ checklist.status }}</strong></p>
-{% if checklist.review_comments %}
-<p>Project Manager's comments: {{ checklist.review_comments }}</p>
-{% endif %}
+<p class="mb-4"><a class="{{ ui.link }}" href="{{ url_for('index') }}">← Back to properties</a></p>
+
+<section class="{{ ui.card }} mb-6">
+  <div class="flex flex-wrap items-center gap-3">
+    <h1 class="{{ ui.h2 }}">{{ checklist.property_reference }}: {{ checklist.inspection_type }} checklist</h1>
+    <p><span class="sr-only">Status: </span>{{ ui.pill(checklist.status) }}</p>
+  </div>
+  <p class="mt-1 text-slate-700">{{ checklist.address }} · Surveyor: {{ checklist.surveyor_name }} · Started {{ checklist.survey_date }}</p>
+  {% if checklist.review_comments %}
+  <p class="mt-3 rounded-md border border-amber-700 bg-amber-50 p-3 text-amber-950"><strong>Project Manager's comments:</strong> {{ checklist.review_comments }}</p>
+  {% endif %}
+</section>
 
 {% for m in measures %}
-<section class="measure">
-  <h3>{{ m.measure }}: {{ m.applicability }}</h3>
+<section class="{{ ui.card }} mb-6" aria-labelledby="measure-{{ m.checklist_measure_id }}">
+  {# 1. Mark the measure #}
+  <h2 id="measure-{{ m.checklist_measure_id }}" class="{{ ui.h3 }}">{{ m.measure }}</h2>
   {% if can_edit %}
-  <form method="post" action="{{ url_for('set_applicability', measure_id=m.checklist_measure_id) }}">
-    <label for="app-{{ m.checklist_measure_id }}" hidden>Applicability for {{ m.measure }}</label>
-    <select id="app-{{ m.checklist_measure_id }}" name="applicability">
-      {% for a in ['Applicable', 'Not Applicable'] %}<option {% if a == m.applicability %}selected{% endif %}>{{ a }}</option>{% endfor %}
-    </select>
-    <button type="submit">Save</button>
+  <form method="post" action="{{ url_for('set_applicability', measure_id=m.checklist_measure_id) }}" class="mt-3">
+    <fieldset>
+      <legend class="{{ ui.label }}">Is {{ m.measure|lower }} applicable? <span class="font-normal text-slate-700">(now: {{ m.applicability }})</span></legend>
+      <p class="{{ ui.help }}">{{ ui.measure_help.get(m.measure, '') }}</p>
+      <div class="mt-2 flex gap-3">
+        {% for a in ['Applicable', 'Not Applicable'] %}
+        <button type="submit" name="applicability" value="{{ a }}" aria-pressed="{{ 'true' if a == m.applicability else 'false' }}"
+                class="{{ ui.chosen if a == m.applicability else ui.choice }}">{% if a == m.applicability %}✓ {% endif %}{{ a }}</button>
+        {% endfor %}
+      </div>
+    </fieldset>
   </form>
+  {% else %}
+  <p class="mt-1"><span class="font-medium">Applicability:</span> {{ m.applicability }}</p>
   {% endif %}
 
+  {# 2. The areas #}
   {% if m.measure == 'Attic Insulation' and m.applicability == 'Applicable' %}
-  <h4>Attic areas</h4>
+  <h3 class="mt-6 font-semibold">Attic areas</h3>
   {% if m.areas %}
-  <table>
-    <tr><th>Area</th><th>m²</th><th>Existing depth</th><th>Roof vents</th><th>Soffit vents</th><th>Tiles lifted</th><th>Hatch cut</th><th>Notes</th>{% if can_edit %}<th></th>{% endif %}</tr>
+  <ul class="mt-2 space-y-3">
     {% for a in m.areas %}
-    <tr>
-      <td>{{ a.area_name }}</td><td>{{ a.attic_insulation_m2 }}</td><td>{{ a.existing_attic_depth_mm }} mm</td>
-      <td>{{ 'Yes' if a.roof_vents_required else 'No' }}</td><td>{{ 'Yes' if a.soffit_vents_required else 'No' }}</td>
-      <td>{{ 'Yes' if a.tiles_to_be_lifted else 'No' }}</td><td>{{ 'Yes' if a.attic_hatch_to_be_cut else 'No' }}</td>
-      <td>{{ a.attic_notes or '' }}</td>
+    <li class="rounded-md border border-slate-300 p-3">
+      <p class="font-semibold">{{ a.area_name }}</p>
+      <dl class="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
+        <div><dt class="text-slate-700">Insulation</dt><dd>{{ a.attic_insulation_m2 }} m²</dd></div>
+        <div><dt class="text-slate-700">Existing depth</dt><dd>{{ a.existing_attic_depth_mm }} mm</dd></div>
+        {% if a.sloping_ceiling_insulation_m2 %}<div><dt class="text-slate-700">Sloping ceiling</dt><dd>{{ a.sloping_ceiling_insulation_m2 }} m²</dd></div>{% endif %}
+        {% if a.flat_roof_insulation_m2 %}<div><dt class="text-slate-700">Flat roof</dt><dd>{{ a.flat_roof_insulation_m2 }} m²</dd></div>{% endif %}
+        <div><dt class="text-slate-700">Roof vents</dt><dd>{{ 'Yes' if a.roof_vents_required else 'No' }}</dd></div>
+        <div><dt class="text-slate-700">Soffit vents</dt><dd>{{ 'Yes' if a.soffit_vents_required else 'No' }}</dd></div>
+        <div><dt class="text-slate-700">Tiles lifted</dt><dd>{{ 'Yes' if a.tiles_to_be_lifted else 'No' }}</dd></div>
+        <div><dt class="text-slate-700">Hatch cut</dt><dd>{{ 'Yes' if a.attic_hatch_to_be_cut else 'No' }}</dd></div>
+      </dl>
+      {% if a.attic_notes %}<p class="mt-2 text-sm"><span class="text-slate-700">Notes:</span> {{ a.attic_notes }}</p>{% endif %}
       {% if can_edit %}
-      <td><a href="{{ url_for('edit_attic_area', area_id=a.attic_area_id) }}">Edit</a>
-        <form class="inline" method="post" action="{{ url_for('delete_attic_area', area_id=a.attic_area_id) }}"><button type="submit">Remove</button></form></td>
+      <div class="mt-3 flex flex-wrap gap-2">
+        <a class="{{ ui.small }}" href="{{ url_for('edit_attic_area', area_id=a.attic_area_id) }}">Edit {{ a.area_name }}</a>
+        <form method="post" action="{{ url_for('delete_attic_area', area_id=a.attic_area_id) }}">
+          <button type="submit" class="{{ ui.danger }}">Remove {{ a.area_name }}</button>
+        </form>
+      </div>
       {% endif %}
-    </tr>
+    </li>
     {% endfor %}
-  </table>
-  {% else %}<p>No attic areas yet.</p>{% endif %}
-  {% if can_edit %}<p><a href="{{ url_for('new_attic_area', measure_id=m.checklist_measure_id) }}">Add attic area</a></p>{% endif %}
+  </ul>
+  {% if can_edit %}<p class="mt-3"><a class="{{ ui.small }}" href="{{ url_for('new_attic_area', measure_id=m.checklist_measure_id) }}">Add another area (e.g. extension)</a></p>{% endif %}
+  {% else %}
+  <p class="mt-2 text-slate-700">No attic areas yet.</p>
+  {% if can_edit %}<p class="mt-3"><a class="{{ ui.secondary }}" href="{{ url_for('new_attic_area', measure_id=m.checklist_measure_id) }}">Fill in the attic area</a></p>{% endif %}
+  {% endif %}
   {% elif m.applicability == 'Applicable' %}
-  <p>Area details for this measure come in a later version. Photos can be added now.</p>
+  <p class="mt-4 text-slate-700">Area details for this measure come in a later version. Photos can be added now.</p>
   {% endif %}
 
+  {# 3. Photos last #}
   {% if m.applicability == 'Applicable' %}
-  <h4>Photos</h4>
-  {% for p in m.photos %}
-  <figure>
-    <img class="thumb" src="{{ url_for('photo', photograph_id=p.photograph_id) }}" alt="{{ p.photo_caption or m.measure ~ ' photo' }}">
-    <figcaption>{{ p.area_label or '' }} {{ p.photo_caption or '' }}</figcaption>
-    {% if can_edit %}
-    <form method="post" action="{{ url_for('delete_photo', photograph_id=p.photograph_id) }}">
-      <button type="submit">Delete photo</button>
-    </form>
-    {% endif %}
-  </figure>
-  {% else %}<p>No photos yet. At least one is needed before you submit.</p>{% endfor %}
+  <h3 class="mt-6 font-semibold">Photos</h3>
+  {% if m.photos %}
+  <ul class="mt-2 grid gap-4 sm:grid-cols-2">
+    {% for p in m.photos %}
+    <li>
+      <figure>
+        <img class="w-full max-w-xs rounded-md border border-slate-300" src="{{ url_for('photo', photograph_id=p.photograph_id) }}" alt="{{ p.photo_caption or p.area_label or m.measure ~ ' photo' }}">
+        <figcaption class="mt-1 text-sm">{% if p.area_label %}<strong>{{ p.area_label }}</strong>{% endif %} {{ p.photo_caption or '' }}</figcaption>
+      </figure>
+      {% if can_edit %}
+      <form method="post" action="{{ url_for('delete_photo', photograph_id=p.photograph_id) }}" class="mt-2">
+        <button type="submit" class="{{ ui.danger }}">Delete photo</button>
+      </form>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="mt-2 text-slate-700">No photos yet. At least one is needed before you submit.</p>{% endif %}
+
   {% if can_edit %}
-  <form method="post" action="{{ url_for('upload_photo', measure_id=m.checklist_measure_id) }}" enctype="multipart/form-data">
-    <label for="photo-{{ m.checklist_measure_id }}">Photo (JPG or PNG)</label>
-    <input id="photo-{{ m.checklist_measure_id }}" name="photo" type="file" accept=".jpg,.jpeg,.png" required>
-    <label for="label-{{ m.checklist_measure_id }}">Area (optional)</label>
-    <input id="label-{{ m.checklist_measure_id }}" name="area_label" maxlength="100">
-    <label for="caption-{{ m.checklist_measure_id }}">Caption (optional)</label>
-    <input id="caption-{{ m.checklist_measure_id }}" name="photo_caption" maxlength="200">
-    <button type="submit">Upload photo</button>
+  {% set mid = m.checklist_measure_id %}
+  {# Open when there's no photo yet; folded behind "Add another photo" once there is one. #}
+  <details class="mt-4" {% if not m.photos %}open{% endif %}>
+  <summary class="{{ ui.small }} w-fit cursor-pointer list-none [&::-webkit-details-marker]:hidden">{{ 'Add another photo' if m.photos else 'Add a photo' }}</summary>
+  <form method="post" action="{{ url_for('upload_photo', measure_id=mid) }}" enctype="multipart/form-data" autocomplete="off" class="mt-3 space-y-3 rounded-md border border-dashed border-slate-400 p-3">
+    <div>
+      <label for="photo-{{ mid }}" class="{{ ui.label }}">Photo (JPG or PNG)</label>
+      <input id="photo-{{ mid }}" name="photo" type="file" accept=".jpg,.jpeg,.png" required data-preview="preview-{{ mid }}"
+             class="mt-1 block w-full text-base file:mr-3 file:rounded-md file:border file:border-slate-500 file:bg-white file:px-4 file:py-2 file:font-medium {{ ui.focus }}">
+      <img id="preview-{{ mid }}" hidden alt="" class="mt-2 max-h-48 rounded-md border border-slate-300">
+    </div>
+    <p class="{{ ui.help }}">Fill in the Area, the Caption, or both, so the photo says what it shows.</p>
+    <div class="grid gap-3 sm:grid-cols-2">
+      <div>
+        <label for="label-{{ mid }}" class="{{ ui.label }}">Area</label>
+        {% if m.areas %}
+        <select id="label-{{ mid }}" name="area_label" class="{{ ui.input }}">
+          <option value="">(none)</option>
+          {# With only one area, pick it already: one less tap. #}
+          {% for a in m.areas %}<option {% if m.areas|length == 1 %}selected{% endif %}>{{ a.area_name }}</option>{% endfor %}
+        </select>
+        {% else %}
+        <input id="label-{{ mid }}" name="area_label" maxlength="100" class="{{ ui.input }}">
+        {% endif %}
+      </div>
+      <div>
+        <label for="caption-{{ mid }}" class="{{ ui.label }}">Caption</label>
+        <input id="caption-{{ mid }}" name="photo_caption" maxlength="200" class="{{ ui.input }}">
+      </div>
+    </div>
+    <button type="submit" class="{{ ui.secondary }}">Upload photo</button>
   </form>
+  </details>
   {% endif %}
   {% endif %}
 </section>
 {% endfor %}
 
 {% if can_edit %}
-<form method="post" action="{{ url_for('submit', checklist_id=checklist.checklist_id) }}">
-  <button type="submit">Submit for review</button>
-</form>
+<section class="{{ ui.card }}">
+  <p class="text-slate-700">Submit when every measure is marked and each Applicable measure has its areas and at least one photo.</p>
+  <form method="post" action="{{ url_for('submit', checklist_id=checklist.checklist_id) }}" class="mt-3">
+    <button type="submit" class="{{ ui.primary }}">Submit for review</button>
+  </form>
+</section>
 {% endif %}
 
 {% if can_review %}
-<h3>Review</h3>
-<form method="post" action="{{ url_for('review', checklist_id=checklist.checklist_id) }}">
-  <label for="review_comments">Comments (needed if you return it)</label>
-  <textarea id="review_comments" name="review_comments" maxlength="1000" rows="3" cols="50"></textarea>
-  <p><button type="submit" name="decision" value="approve">Approve</button>
-     <button type="submit" name="decision" value="return">Return to surveyor</button></p>
-</form>
+<section class="{{ ui.card }}" aria-labelledby="review-heading">
+  <h2 id="review-heading" class="{{ ui.h3 }}">Review</h2>
+  <form method="post" action="{{ url_for('review', checklist_id=checklist.checklist_id) }}" class="mt-3 space-y-3">
+    <div>
+      <label for="review_comments" class="{{ ui.label }}">Comments (needed if you return it)</label>
+      <textarea id="review_comments" name="review_comments" maxlength="1000" rows="3" class="{{ ui.input }}"></textarea>
+    </div>
+    <div class="flex flex-wrap gap-3">
+      <button type="submit" name="decision" value="approve" class="{{ ui.primary }}">Approve</button>
+      <button type="submit" name="decision" value="return" class="{{ ui.secondary }}">Return to surveyor</button>
+    </div>
+  </form>
+</section>
 {% endif %}
-<p><a href="{{ url_for('index') }}">Back to properties</a></p>
 {% endblock %}

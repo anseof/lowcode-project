@@ -205,13 +205,26 @@ def measure_or_404(checklist_measure_id):
 @role_required(db.SURVEYOR)
 def set_applicability(measure_id):
     measure = measure_or_404(measure_id)
+    back = redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
+    choice = request.form.get("applicability")
     try:
-        db.set_applicability(g.user["user_id"], measure_id, request.form.get("applicability"))
+        db.set_applicability(g.user["user_id"], measure_id, choice)
     except db.RuleError as error:
         flash(str(error), "error")
+        return back
     except sqlite3.IntegrityError:
         flash("Choose Applicable or Not Applicable.", "error")
-    return redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
+        return back
+    name = measure["measure"]
+    if choice != "Applicable":
+        flash(f"{name} marked {choice}.", "success")
+        return back
+    # Week 6 spec: on site it's nearly always one attic, so open its form straight away.
+    if name == "Attic Insulation" and not db.list_attic_areas(measure_id):
+        flash("Attic Insulation marked Applicable. Next: fill in the attic area.", "success")
+        return redirect(url_for("new_attic_area", measure_id=measure_id))
+    flash(f"{name} marked Applicable. Next: add at least one photo.", "success")
+    return back
 
 
 @app.post("/checklists/<int:checklist_id>/submit")
@@ -289,16 +302,20 @@ def save_attic_area(form, save):
 @role_required(db.SURVEYOR)
 def new_attic_area(measure_id):
     measure = measure_or_404(measure_id)
+    checklist = db.get_checklist(measure["checklist_id"])  # names the house at the top of the form
     if request.method == "POST":
         error = save_attic_area(
             request.form,
             lambda **fields: db.add_attic_area(g.user["user_id"], measure_id, **fields))
         if error is None:
-            flash("Attic area added.", "success")
+            flash("Attic area added. Next: add a photo of the attic, "
+                  "or add another area (e.g. an extension).", "success")
             return redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
         flash(error, "error")
-        return render_template("attic_form.html", form=request.form, measure=measure, area=None), 400
-    return render_template("attic_form.html", form=request.form, measure=measure, area=None)
+        return render_template("attic_form.html", form=request.form, measure=measure, area=None,
+                               checklist=checklist), 400
+    return render_template("attic_form.html", form=request.form, measure=measure, area=None,
+                           checklist=checklist)
 
 
 @app.route("/attic/<int:area_id>/edit", methods=["GET", "POST"])
@@ -308,6 +325,7 @@ def edit_attic_area(area_id):
     if area is None:
         abort(404)
     measure = db.get_measure_by_id(area["checklist_measure_id"])
+    checklist = db.get_checklist(measure["checklist_id"])
     if request.method == "POST":
         error = save_attic_area(
             request.form,
@@ -316,9 +334,11 @@ def edit_attic_area(area_id):
             flash("Attic area saved.", "success")
             return redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
         flash(error, "error")
-        return render_template("attic_form.html", form=request.form, measure=measure, area=area), 400
+        return render_template("attic_form.html", form=request.form, measure=measure, area=area,
+                               checklist=checklist), 400
     form = {k: ("" if v is None else str(v)) for k, v in area.items()}
-    return render_template("attic_form.html", form=form, measure=measure, area=area)
+    return render_template("attic_form.html", form=form, measure=measure, area=area,
+                           checklist=checklist)
 
 
 @app.post("/attic/<int:area_id>/delete")
@@ -367,7 +387,8 @@ def upload_photo(measure_id):
         os.remove(path)  # not allowed, so don't keep the file either
         flash(str(error), "error")
         return back
-    flash("Photo added.", "success")
+    flash("Photo added. Next: when every measure is marked and each Applicable one "
+          "has a photo, submit for review.", "success")
     return back
 
 

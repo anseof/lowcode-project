@@ -250,6 +250,28 @@ This log is a graded part of CA2. It feeds the AI Fluency declaration (Delegatio
 - **Why:** every idea from section 1 is in it, each line can be checked with a yes or no, and it adds "keep every route and form field name" from the brief's Step 3.
 - **What I checked:** read it line by line against the brief's list and my "Ideas for the UI specification" before it was saved.
 - **Decisions the AI made that I did not specify:** messages start with "Done:" or "Problem:" so they don't rely on colour; picking the photo's area from a list only covers Attic Insulation for now; a photo preview replaces my "bigger file name" option, and it needs a few lines of JavaScript; "colour for status and main action" was folded into the status pill and primary action lines; the area-or-caption rule is checked by the app, not just the form.
+- **Commit:** 81cd37a "Week 6 UI specification and AI log Entry 11"
+
+---
+
+### Entry 12: Redesign the templates with Tailwind (Week 6)
+
+- **Date:** 2026-12-09
+- **Tool:** Claude (Opus 5.5)
+- **Task (why I used AI here):** rewriting all the templates in Tailwind CSS from my UI specification (brief Step 3), plus the spec lines that need code. Restyling seven templates by hand would take far longer, and the spec gave the AI a checklist to work to.
+- **Prompt (verbatim):**
+
+  ```text
+  Rewrite my Flask templates using Tailwind CSS, following the UI specification in section 2 of docs/week06-ui-review.md. Mobile-first and responsive. Use semantic HTML5 landmarks. Every form input must have an associated label. Status must be indicated by text as well as colour. Keep all existing routes and form field names unchanged. Also make the changes marked (code), with tests. Leave the help text as placeholders for me to write. Show me what you'll change before saving.
+  ```
+
+  Follow-ups after testing it: "yes i want that" (pick the area already when there's only one) and "make the "Add another photo" change." (fold the photo form away once a photo is added).
+
+- **What it produced:** all 7 templates rewritten, and a new `templates/_ui.html` with the shared styles, status pill and help placeholders. In `app.py`: marking attic Applicable opens the area form, next-step messages, property shown on the attic form. In `db.py`: rule 9, a photo needs an Area or a Caption (also in `docs/data-model.md`). 11 new tests (132 in total), and a caption added to 10 older test steps that added a photo without one.
+- **Decision:** Modified
+- **Why:** it matched the spec and kept every route and field name, but testing it showed two things I wanted better: the Area drop-down started on "(none)" with only one area, and the full photo form stayed open after the first photo.
+- **What I checked:** ran the tests on my machine; as a surveyor on HC-0004, marked attic Applicable, added an area and a photo, and checked the messages, the photo preview, the drop-down and "Add another photo".
+- **Decisions the AI made that I did not specify:** Tailwind loads from a CDN (to swap for a built CSS file before the live site); shared styles in one file, `_ui.html`; "Add property" moved from the top bar to a blue button on the properties page; attic areas and properties are cards on every screen size; the selected Applicable button is dark grey with a ✓ so it doesn't compete with the blue Submit; Archive, Remove and Delete are red outlines; the photo form no longer keeps old values when the page is refreshed.
 - **Commit:** [add after committing]
 
 ---

@@ -7,6 +7,7 @@ import io
 import os
 import tempfile
 import unittest
+from html.parser import HTMLParser
 
 import db
 from tests.support import GOOD_ATTIC, DatabaseTestCase
@@ -182,7 +183,7 @@ class TestAtticJourney(WebTestCase):
         self.as_surveyor()
         checklist = self.start()
         attic = self.make_attic_applicable(checklist)
-        self.client.post(f"/measures/{attic}/photos", data={"photo": (io.BytesIO(PNG), "wrong.png")},
+        self.client.post(f"/measures/{attic}/photos", data={"photo": (io.BytesIO(PNG), "wrong.png"), "photo_caption": "Test photo"},
                          content_type="multipart/form-data")
         photo = db.list_photographs(attic)[0]
         path = os.path.join(self.photos.name, photo["file_location"])
@@ -199,7 +200,7 @@ class TestAtticJourney(WebTestCase):
         self.as_surveyor()
         checklist = self.start()
         attic = self.make_attic_applicable(checklist)
-        self.client.post(f"/measures/{attic}/photos", data={"photo": (io.BytesIO(PNG), "a.png")},
+        self.client.post(f"/measures/{attic}/photos", data={"photo": (io.BytesIO(PNG), "a.png"), "photo_caption": "Test photo"},
                          content_type="multipart/form-data")
         photo = db.list_photographs(attic)[0]
         self.as_pm()
@@ -218,6 +219,143 @@ class TestAtticJourney(WebTestCase):
             "tiles_to_be_lifted": "0", "attic_hatch_to_be_cut": "1"})
         self.assertEqual(response.status_code, 400)
         self.assertEqual(db.get_attic_area(area)["attic_insulation_m2"], 48.5)
+
+
+class FieldsAndLabels(HTMLParser):
+    """Collects form fields, the label each one has, and the page landmarks."""
+
+    def __init__(self):
+        super().__init__()
+        self.fields, self.label_targets, self.tags, self.inside_label = [], set(), set(), 0
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        self.tags.add(tag)
+        if tag == "label":
+            self.inside_label += 1
+            if attrs.get("for"):
+                self.label_targets.add(attrs["for"])
+        if tag in ("input", "select", "textarea") and attrs.get("type") not in ("hidden", "submit"):
+            self.fields.append((attrs.get("name"), attrs.get("id"), self.inside_label > 0))
+
+    def handle_endtag(self, tag):
+        if tag == "label":
+            self.inside_label -= 1
+
+
+class TestWeek6Redesign(WebTestCase):
+    """The lines of the Week 6 UI specification that a test can check."""
+
+    def mark(self, measure_id, value):
+        return self.client.post(f"/measures/{measure_id}/applicability", data={"applicability": value})
+
+    def test_marking_attic_applicable_opens_the_area_form(self):
+        self.as_surveyor()
+        checklist = self.start()
+        attic = self.measure_id(checklist)
+        response = self.mark(attic, "Applicable")
+        self.assertTrue(response.headers["Location"].endswith(f"/measures/{attic}/attic/new"))
+        form = self.client.get(response.headers["Location"]).data
+        self.assertIn(b"Next: fill in the attic area", form)
+        self.assertIn(b"HC-0001", form, "the form names the property")
+
+        # With an area already added, it goes back to the checklist instead.
+        db.add_attic_area(self.surveyor, attic, **GOOD_ATTIC)
+        again = self.mark(attic, "Applicable")
+        self.assertTrue(again.headers["Location"].endswith(f"/checklists/{checklist}"))
+
+    def test_other_measures_say_the_next_step(self):
+        self.as_surveyor()
+        checklist = self.start()
+        cavity = self.measure_id(checklist, "Cavity Wall Insulation")
+        response = self.mark(cavity, "Applicable")
+        self.assertTrue(response.headers["Location"].endswith(f"/checklists/{checklist}"))
+        self.assertIn(b"Next: add at least one photo", self.client.get(response.headers["Location"]).data)
+        self.mark(cavity, "Not Applicable")
+        self.assertIn(b"Cavity Wall Insulation marked Not Applicable",
+                      self.client.get(f"/checklists/{checklist}").data)
+
+    def test_photo_without_area_or_caption_refused_and_file_not_kept(self):
+        self.as_surveyor()
+        attic = self.make_attic_applicable(self.start())
+        self.client.post(f"/measures/{attic}/photos", data={"photo": (io.BytesIO(PNG), "a.png")},
+                         content_type="multipart/form-data")
+        self.assertEqual(db.list_photographs(attic), [])
+        left = [name for _, _, names in os.walk(self.photos.name) for name in names]
+        self.assertEqual(left, [], "the refused photo's file isn't kept")
+
+    def test_messages_do_not_rely_on_colour(self):
+        self.as_surveyor()
+        checklist = self.start()
+        self.mark(self.measure_id(checklist, "Cavity Wall Insulation"), "Not Applicable")
+        self.assertIn(b"Done:", self.client.get(f"/checklists/{checklist}").data)
+        self.client.post(f"/checklists/{checklist}/submit")
+        self.assertIn(b"Problem:", self.client.get(f"/checklists/{checklist}").data)
+
+    def test_only_area_is_already_picked_for_photos(self):
+        self.as_surveyor()
+        checklist = self.start()
+        attic = self.make_attic_applicable(checklist)
+        db.add_attic_area(self.surveyor, attic, **GOOD_ATTIC)
+        self.assertIn(b"<option selected>Main attic</option>", self.client.get(f"/checklists/{checklist}").data)
+        db.add_attic_area(self.surveyor, attic, **{**GOOD_ATTIC, "area_name": "Extension"})
+        self.assertNotIn(b"<option selected>", self.client.get(f"/checklists/{checklist}").data,
+                         "with two areas the surveyor chooses")
+
+    def test_photo_form_folds_away_once_there_is_a_photo(self):
+        self.as_surveyor()
+        checklist = self.start()
+        attic = self.make_attic_applicable(checklist)
+        page = self.client.get(f"/checklists/{checklist}").data
+        self.assertIn(b'<details class="mt-4" open>', page)
+        self.assertIn(b"Add a photo", page)
+        db.add_photograph(self.surveyor, attic, "photos/a.jpg", photo_caption="Hatch")
+        page = self.client.get(f"/checklists/{checklist}").data
+        self.assertNotIn(b'<details class="mt-4" open>', page)
+        self.assertIn(b"Add another photo", page)
+
+    def test_status_is_shown_as_text(self):
+        self.as_surveyor()
+        checklist = self.start()
+        self.assertIn(b">Draft<", self.client.get(f"/checklists/{checklist}").data)
+
+    def pages(self):
+        """Every page, filled enough that all its forms appear."""
+        pages = {"login": self.client.get("/login").data}
+        self.as_pm()
+        pages["properties (PM)"] = self.client.get("/").data
+        pages["add property"] = self.client.get("/properties/new").data
+        self.client.post("/logout")
+        self.as_surveyor()
+        pages["properties (surveyor)"] = self.client.get("/").data
+        checklist = self.start()
+        attic = self.make_attic_applicable(checklist)
+        db.set_applicability(self.surveyor, self.measure_id(checklist, "Cavity Wall Insulation"),
+                             "Applicable")
+        area = db.add_attic_area(self.surveyor, attic, **GOOD_ATTIC)
+        pages["checklist"] = self.client.get(f"/checklists/{checklist}").data
+        pages["add attic area"] = self.client.get(f"/measures/{attic}/attic/new").data
+        pages["edit attic area"] = self.client.get(f"/attic/{area}/edit").data
+        return pages
+
+    def test_every_field_has_a_label(self):
+        for page, html in self.pages().items():
+            found = FieldsAndLabels()
+            found.feed(html.decode())
+            for name, field_id, wrapped in found.fields:
+                with self.subTest(page=page, field=name):
+                    self.assertTrue(wrapped or field_id in found.label_targets,
+                                    f"{name} on {page} has no label")
+
+    def test_every_page_has_landmarks(self):
+        for page, html in self.pages().items():
+            found = FieldsAndLabels()
+            found.feed(html.decode())
+            for landmark in ("header", "main", "footer"):
+                with self.subTest(page=page, landmark=landmark):
+                    self.assertIn(landmark, found.tags)
+
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,52 +1,71 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui %}
 {% block title %}Properties{% endblock %}
 {% block content %}
 {% if g.user.role == 'Project Manager' %}
-<h2>Waiting for your review</h2>
-{% if waiting %}
-<ul>
-  {% for c in waiting %}
-  <li><a href="{{ url_for('show_checklist', checklist_id=c.checklist_id) }}">{{ c.property_reference }} {{ c.inspection_type }}</a>, {{ c.address }}, surveyed {{ c.survey_date }}</li>
-  {% endfor %}
-</ul>
-{% else %}<p>Nothing waiting.</p>{% endif %}
+<section class="{{ ui.card }} mb-6" aria-labelledby="waiting-heading">
+  <h2 id="waiting-heading" class="{{ ui.h3 }}">Waiting for your review</h2>
+  {% if waiting %}
+  <ul class="mt-3 divide-y divide-slate-200">
+    {% for c in waiting %}
+    <li class="py-2"><a class="{{ ui.link }}" href="{{ url_for('show_checklist', checklist_id=c.checklist_id) }}">{{ c.property_reference }} {{ c.inspection_type }}</a>
+      <span class="block text-sm text-slate-700 sm:inline">{{ c.address }}, surveyed {{ c.survey_date }}</span></li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="mt-2 text-slate-700">Nothing waiting.</p>{% endif %}
+</section>
 {% endif %}
 
-<h2>Properties</h2>
-<table>
-  <tr><th>Reference</th><th>Address</th><th>Stage</th><th>Pre Works</th><th>Post Works</th></tr>
+<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+  <h1 class="{{ ui.h2 }}">Properties</h1>
+  {% if g.user.role == 'Project Manager' %}<a class="{{ ui.primary }}" href="{{ url_for('new_property') }}">Add property</a>{% endif %}
+</div>
+
+<ul class="grid gap-4 md:grid-cols-2">
   {% for p in properties %}
-  <tr>
-    <td>{{ p.property_reference }}</td>
-    <td>{{ p.address }}<br>{{ p.eircode[:3] }} {{ p.eircode[3:] }}</td>
-    <td>
-      {% if g.user.role == 'Project Manager' %}
-      <form class="inline" method="post" action="{{ url_for('change_stage', ref=p.property_reference) }}">
-        <label for="stage-{{ loop.index }}" hidden>Stage for {{ p.property_reference }}</label>
-        <select id="stage-{{ loop.index }}" name="stage">
+  <li class="{{ ui.card }}">
+    <h2 class="{{ ui.h3 }}">{{ p.property_reference }}</h2>
+    <p class="text-slate-700">{{ p.address }}<br>{{ p.eircode[:3] }} {{ p.eircode[3:] }}</p>
+
+    {% if g.user.role == 'Project Manager' %}
+    <form method="post" action="{{ url_for('change_stage', ref=p.property_reference) }}" class="mt-3 flex flex-wrap items-end gap-2">
+      <div class="grow">
+        <label for="stage-{{ loop.index }}" class="{{ ui.label }}">Stage</label>
+        <select id="stage-{{ loop.index }}" name="stage" class="{{ ui.input }}">
           {% for s in stages %}<option {% if s == p.current_stage %}selected{% endif %}>{{ s }}</option>{% endfor %}
         </select>
-        <button type="submit">Move</button>
-      </form>
-      <form class="inline" method="post" action="{{ url_for('archive', ref=p.property_reference) }}">
-        <button type="submit">Archive</button>
-      </form>
-      {% else %}{{ p.current_stage }}{% endif %}
-    </td>
-    {% for kind, cid, status in [('Pre Works', p.pre_id, p.pre_status), ('Post Works', p.post_id, p.post_status)] %}
-    <td>
-      {% if cid %}
-        <a href="{{ url_for('show_checklist', checklist_id=cid) }}">{{ status }}</a>
-      {% elif g.user.role == 'Surveyor' and ((kind == 'Pre Works' and p.current_stage == 'Pre Works') or (kind == 'Post Works' and p.current_stage == 'Works Completed')) %}
-        <form method="post" action="{{ url_for('start_checklist', ref=p.property_reference) }}">
-          <button type="submit">Start {{ kind }}</button>
-        </form>
-      {% else %}-{% endif %}
-    </td>
-    {% endfor %}
-  </tr>
+      </div>
+      <button type="submit" class="{{ ui.secondary }}">Move</button>
+    </form>
+    {% else %}
+    <p class="mt-3"><span class="font-medium">Stage:</span> {{ p.current_stage }}</p>
+    {% endif %}
+
+    <dl class="mt-3 grid grid-cols-2 gap-3">
+      {% for kind, cid, status in [('Pre Works', p.pre_id, p.pre_status), ('Post Works', p.post_id, p.post_status)] %}
+      <div>
+        <dt class="text-sm font-medium text-slate-700">{{ kind }}</dt>
+        <dd class="mt-1">
+          {% if cid %}
+            <a class="{{ ui.focus }} rounded-full" href="{{ url_for('show_checklist', checklist_id=cid) }}">{{ ui.pill(status) }}<span class="sr-only"> (open {{ kind }} checklist)</span></a>
+          {% elif g.user.role == 'Surveyor' and ((kind == 'Pre Works' and p.current_stage == 'Pre Works') or (kind == 'Post Works' and p.current_stage == 'Works Completed')) %}
+            <form method="post" action="{{ url_for('start_checklist', ref=p.property_reference) }}">
+              <button type="submit" class="{{ ui.small }}">Start {{ kind }}</button>
+            </form>
+          {% else %}<span class="text-slate-700">Not started</span>{% endif %}
+        </dd>
+      </div>
+      {% endfor %}
+    </dl>
+
+    {% if g.user.role == 'Project Manager' %}
+    <form method="post" action="{{ url_for('archive', ref=p.property_reference) }}" class="mt-4">
+      <button type="submit" class="{{ ui.danger }}">Archive {{ p.property_reference }}</button>
+    </form>
+    {% endif %}
+  </li>
   {% else %}
-  <tr><td colspan="5">No properties yet.</td></tr>
+  <li class="{{ ui.card }}">No properties yet.</li>
   {% endfor %}
-</table>
+</ul>
 {% endblock %}

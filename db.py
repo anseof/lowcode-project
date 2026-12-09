@@ -466,8 +466,11 @@ def delete_attic_area(surveyor_id, attic_area_id, db_path=None):
 
 def add_photograph(surveyor_id, checklist_measure_id, file_location, area_label=None,
                    photo_caption=None, db_path=None):
-    """Records a photo already saved at file_location. Only for an Applicable measure."""
+    """Records a photo already saved at file_location. Only for an Applicable measure.
+    Business rule 9: every photo needs an area label or a caption (or both)."""
     check_lengths(area_label=area_label, photo_caption=photo_caption)
+    if not (area_label or "").strip() and not (photo_caption or "").strip():
+        raise RuleError("Give the photo an Area or a Caption, so it says what it shows.")
     with closing(get_connection(db_path)) as conn, conn:
         row = _checklist_for_measure(conn, checklist_measure_id)
         if row is None:

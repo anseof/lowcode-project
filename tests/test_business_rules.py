@@ -149,7 +149,7 @@ class TestRule5SubmitRule(DatabaseTestCase):
             db.set_applicability(self.surveyor, measure["checklist_measure_id"], value,
                                  db_path=self.db_path)
         attic = self.measure_id(checklist)
-        db.add_photograph(self.surveyor, attic, "photos/HC-0001/1/attic-1.jpg", db_path=self.db_path)
+        db.add_photograph(self.surveyor, attic, "photos/HC-0001/1/attic-1.jpg", photo_caption="Test photo", db_path=self.db_path)
         with self.assertRaises(db.RuleError) as caught:
             db.submit_checklist(self.surveyor, checklist, db_path=self.db_path)
         self.assertIn("attic area", str(caught.exception))
@@ -189,7 +189,7 @@ class TestRule6AreasOnlyUnderMatchingApplicableMeasure(DatabaseTestCase):
         checklist = self.start()
         attic = self.measure_id(checklist)
         with self.assertRaises(db.RuleError):
-            db.add_photograph(self.surveyor, attic, "photos/a.jpg", db_path=self.db_path)
+            db.add_photograph(self.surveyor, attic, "photos/a.jpg", photo_caption="Test photo", db_path=self.db_path)
 
     def test_cannot_mark_not_applicable_while_areas_exist(self):
         checklist = self.start()
@@ -262,7 +262,7 @@ class TestRule8ApprovedIsLocked(DatabaseTestCase):
             "add area": lambda: db.add_attic_area(self.surveyor, attic, db_path=self.db_path, **GOOD_ATTIC),
             "edit area": lambda: db.update_attic_area(self.surveyor, area, db_path=self.db_path, **GOOD_ATTIC),
             "delete area": lambda: db.delete_attic_area(self.surveyor, area, db_path=self.db_path),
-            "add photo": lambda: db.add_photograph(self.surveyor, attic, "photos/late.jpg", db_path=self.db_path),
+            "add photo": lambda: db.add_photograph(self.surveyor, attic, "photos/late.jpg", photo_caption="Test photo", db_path=self.db_path),
             "change measure": lambda: db.set_applicability(self.surveyor, attic, "Applicable", db_path=self.db_path),
             "resubmit": lambda: db.submit_checklist(self.surveyor, checklist, db_path=self.db_path),
         }
@@ -304,6 +304,31 @@ class TestLengthLimits(DatabaseTestCase):
 
 
 
+class TestRule9PhotoNeedsAreaOrCaption(DatabaseTestCase):
+    """Week 6 spec: a photo with nothing under it doesn't say what it shows."""
+
+    def setUp(self):
+        super().setUp()
+        self.attic = self.make_attic_applicable(self.start())
+
+    def add(self, location, area_label=None, photo_caption=None):
+        return db.add_photograph(self.surveyor, self.attic, location, area_label=area_label,
+                                 photo_caption=photo_caption, db_path=self.db_path)
+
+    def test_photo_with_neither_refused(self):
+        for area_label, caption in [(None, None), ("", ""), ("   ", "  ")]:
+            with self.subTest(area_label=area_label, caption=caption):
+                with self.assertRaises(db.RuleError) as caught:
+                    self.add("photos/blank.jpg", area_label, caption)
+                self.assertIn("Area or a Caption", str(caught.exception))
+        self.assertEqual(db.list_photographs(self.attic, db_path=self.db_path), [])
+
+    def test_area_alone_or_caption_alone_is_enough(self):
+        self.add("photos/area-only.jpg", area_label="Main attic")
+        self.add("photos/caption-only.jpg", photo_caption="Attic hatch")
+        self.assertEqual(len(db.list_photographs(self.attic, db_path=self.db_path)), 2)
+
+
 class TestDeletePhoto(DatabaseTestCase):
     """Week 6 review: a wrong photo can be removed while the checklist is Draft or Returned."""
 
@@ -312,7 +337,7 @@ class TestDeletePhoto(DatabaseTestCase):
         self.checklist = self.start()
         self.attic = self.make_attic_applicable(self.checklist)
         self.photo = db.add_photograph(self.surveyor, self.attic, "photos/HC-0001/1/wrong.jpg",
-                                       db_path=self.db_path)
+                                       photo_caption="Test photo", db_path=self.db_path)
 
     def test_surveyor_deletes_photo_and_gets_file_location_back(self):
         location = db.delete_photograph(self.surveyor, self.photo, db_path=self.db_path)

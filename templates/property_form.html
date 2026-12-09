@@ -1,19 +1,38 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui %}
 {% block title %}Add property{% endblock %}
 {% block content %}
-<h2>Add a property</h2>
-<p>New properties start at the Pre Works stage. Use invented details only.</p>
-<form method="post">
-  <label for="property_reference">Property reference</label>
-  <input id="property_reference" name="property_reference" maxlength="20" value="{{ form.property_reference or '' }}" placeholder="HC-0005" required>
-  <label for="homeowner_name">Homeowner name</label>
-  <input id="homeowner_name" name="homeowner_name" maxlength="100" value="{{ form.homeowner_name or '' }}" required>
-  <label for="address">Address</label>
-  <input id="address" name="address" maxlength="200" value="{{ form.address or '' }}" required size="50">
-  <label for="eircode">Eircode</label>
-  <input id="eircode" name="eircode" value="{{ form.eircode or '' }}" placeholder="N37 AB12" required>
-  <label for="project_manager">Project manager (optional)</label>
-  <input id="project_manager" name="project_manager" maxlength="100" value="{{ form.project_manager or '' }}">
-  <p><button type="submit">Add property</button> <a href="{{ url_for('index') }}">Cancel</a></p>
-</form>
+<p class="mb-4"><a class="{{ ui.link }}" href="{{ url_for('index') }}">← Back to properties</a></p>
+<section class="{{ ui.card }}">
+  <h1 class="{{ ui.h2 }}">Add a property</h1>
+  <p class="mt-1 text-slate-700">New properties start at the Pre Works stage. Use invented details only.</p>
+  <form method="post" class="mt-6 space-y-4">
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <label for="property_reference" class="{{ ui.label }}">Property reference</label>
+        <input id="property_reference" name="property_reference" maxlength="20" value="{{ form.property_reference or '' }}" placeholder="HC-0005" required class="{{ ui.input }}">
+      </div>
+      <div>
+        <label for="eircode" class="{{ ui.label }}">Eircode</label>
+        <input id="eircode" name="eircode" value="{{ form.eircode or '' }}" placeholder="N37 AB12" required class="{{ ui.input }}">
+      </div>
+    </div>
+    <div>
+      <label for="homeowner_name" class="{{ ui.label }}">Homeowner name</label>
+      <input id="homeowner_name" name="homeowner_name" maxlength="100" value="{{ form.homeowner_name or '' }}" required class="{{ ui.input }}">
+    </div>
+    <div>
+      <label for="address" class="{{ ui.label }}">Address</label>
+      <input id="address" name="address" maxlength="200" value="{{ form.address or '' }}" required class="{{ ui.input }}">
+    </div>
+    <div>
+      <label for="project_manager" class="{{ ui.label }}">Project manager (optional)</label>
+      <input id="project_manager" name="project_manager" maxlength="100" value="{{ form.project_manager or '' }}" class="{{ ui.input }}">
+    </div>
+    <div class="flex flex-wrap items-center gap-4 pt-2">
+      <button type="submit" class="{{ ui.primary }}">Add property</button>
+      <a class="{{ ui.link }}" href="{{ url_for('index') }}">Cancel</a>
+    </div>
+  </form>
+</section>
 {% endblock %}

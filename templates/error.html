@@ -1,7 +1,10 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
-<h2>{{ title }}</h2>
-<p>{{ message }}</p>
-<p><a href="{{ url_for('index') }}">Back to properties</a></p>
+<section class="{{ ui.card }}">
+  <h1 class="{{ ui.h2 }}">{{ title }}</h1>
+  <p class="mt-2">{{ message }}</p>
+  <p class="mt-4"><a class="{{ ui.link }}" href="{{ url_for('index') }}">Back to properties</a></p>
+</section>
 {% endblock %}
