@@ -234,6 +234,26 @@ This log is a graded part of CA2. It feeds the AI Fluency declaration (Delegatio
 
 ---
 
+### Entry 11: Draft the UI specification (Week 6)
+
+- **Date:** 2026-12-09
+- **Tool:** Claude (Opus 5.5)
+- **Task (why I used AI here):** turning the Week 6 brief's example spec and my own ideas from the heuristic review into one checkable list, before asking for new templates. I'd already decided what to change, so I wanted help with the wording and with spotting which changes need code as well as templates.
+- **Prompt (verbatim):**
+
+  ```text
+  Draft the UI specification for section 2 of docs/week06-ui-review.md. Start from the Week 6 brief's list, then add my ideas from section 1 of the review. Keep it short and specific enough that someone could check each line. Show it to me before saving.
+  ```
+
+- **What it produced:** section 2 of `docs/week06-ui-review.md`: 10 lines from the brief and 11 from my review, with the lines that need `app.py` or `db.py` changes marked *(code)*.
+- **Decision:** Accepted
+- **Why:** every idea from section 1 is in it, each line can be checked with a yes or no, and it adds "keep every route and form field name" from the brief's Step 3.
+- **What I checked:** read it line by line against the brief's list and my "Ideas for the UI specification" before it was saved.
+- **Decisions the AI made that I did not specify:** messages start with "Done:" or "Problem:" so they don't rely on colour; picking the photo's area from a list only covers Attic Insulation for now; a photo preview replaces my "bigger file name" option, and it needs a few lines of JavaScript; "colour for status and main action" was folded into the status pill and primary action lines; the area-or-caption rule is checked by the app, not just the form.
+- **Commit:** [add after committing]
+
+---
+
 ## Template for new entries
 
 Copy the block below for each entry.

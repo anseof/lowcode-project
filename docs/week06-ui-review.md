@@ -45,7 +45,34 @@ From the scores above:
 
 ## 2. UI specification
 
-[to do]
+**From the Week 6 brief**
+
+- Mobile-first: one column under 640px, two columns from 640px where it helps (e.g. the attic form's short fields).
+- Tailwind CSS utility classes, no hand-written CSS in `base.html`.
+- Landmarks on every page: `header`, `nav`, `main`, `footer`.
+- Every input, select and textarea has a visible `<label for=...>`.
+- Checklist status (Draft, Submitted, Returned, Approved) is a coloured pill with the status word in it. Colour is never the only signal.
+- One primary action per screen, as a filled button. Other actions are outlined buttons or links.
+- Visible focus ring on every link, button and input.
+- Body text contrast at least 4.5:1.
+- Usable at 375px wide and at 200% zoom with no sideways scrolling.
+- Every route and form field name stays the same.
+
+**From my review (section 1)**
+
+Lines marked *(code)* need a change in `app.py` or `db.py` as well as the templates.
+
+- Each measure has two buttons, Applicable and Not Applicable, that save in one tap (still posting `applicability`). The current choice shows as selected, with text.
+- Marking Attic Insulation Applicable opens the first attic area form straight away. "Add another area (e.g. extension)" is a smaller secondary button. *(code: redirect)*
+- Inside each measure the order is: applicability, then areas, then photos.
+- Every form shows the property reference, address and inspection type at the top.
+- For Attic Insulation, the photo's Area is picked from the areas already added (still sent as `area_label`).
+- Messages are full-width boxes with a coloured background and bold text at the top of `main`, starting with "Done:" or "Problem:" so they don't rely on colour.
+- Success messages say the next step, e.g. "Attic marked Applicable. Next: fill in the attic area." *(code: message text)*
+- Yes/No questions show both options side by side.
+- Short help text under fields: what Applicable means for each measure, how to measure existing insulation depth, and that every Applicable measure needs a photo before submit.
+- A preview of the chosen photo appears before uploading.
+- A photo needs an Area or a Caption. If both are blank the upload is refused with a message. *(code: rule + test)*
 
 ## 3. Accessibility checks
 
