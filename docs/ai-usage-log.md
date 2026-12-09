@@ -7,14 +7,15 @@ This log is a graded part of CA2. It feeds the AI Fluency declaration (Delegatio
 | Tool | Version or plan | What I used it for |
 |---|---|---|
 | Claude (claude.ai project, Claude Code) | Opus 5.5 | Reviewing my data model, schema, db.py, tests |
-| [add any others] | | |
+| Claude Haiku 5.5 (Claude Code) | Haiku 5.5 | Generating the first property inspection app scaffold from my spec (Week 3) |
+| ChatGPT | GPT-6 | Reviewing the Week 3 scaffold for correctness, structure and security (9 Nov) |
 
 ## Log entries
 
 ### Entry 1: Data model interview (kit prompt 01)
 
-- **Date:** [date of the chat, on or before 2026-12-02]
-- **Tool:** [tool and model]
+- **Date:** 2026-11-11
+- **Tool:** Claude (claude.ai chat)
 - **Task (why I used AI here):** turning my paper sketch into a first draft of `docs/data-model.md`. I wanted the AI to ask the questions, not make the design decisions.
 - **Prompt (verbatim):**
 
@@ -61,14 +62,14 @@ This log is a graded part of CA2. It feeds the AI Fluency declaration (Delegatio
 
 - **Date:** 2026-12-05
 - **Tool:** Claude (Opus 5.5)
-- **Task (why I used AI here):** [Seona: why you used AI to review the draft data model]
-- **Prompt (verbatim):** [paste]
+- **Task (why I used AI here):** I had a draft data model from the interview and the revised ERD (after speaking with Matt). I wanted a second pair of eyes to check it against the ERD and the Matt's guidance, and to help me write success criteria before building, as the brief asks.
+- **Prompt (verbatim):** (this sums up several messages in one chat) "Read my draft data-model.md and the lecturer's revised ERD (House_Checklist_ERD_Revised_Lecturer_12Nov2026.pdf, page 1 only). Check the tables, fields and rules match, and add the lecturer's guidance: the surveyor table is also the login, and a Project Manager approves or sends back checklists. Then draft success criteria for the app. Also write a .gitignore that keeps the course materials out of my public repo."
 - **What it produced:** revised `docs/data-model.md`, `docs/success-criteria.md`, root `.gitignore`
-- **Decision:** [Accepted / Modified / Rejected]
-- **Why:** [ ]
-- **What I checked:** [ ]
-- **Decisions the AI made that I did not specify:** [ ]
-- **Commit:** [ ]
+- **Decision:** Modified
+- **Why:** The structure matched the ERD, but I made the call on how the inspection type is set: it comes from the property's stage (Pre Works stage gives a Pre Works checklist, Works Completed gives Post Works), and an admin moves the stage on by hand.
+- **What I checked:** Read the data model against the ERD table by table, and checked the success criteria covered the attic journey end to end.
+- **Decisions the AI made that I did not specify:** Eircodes stored in capitals with no space; RESTRICT on every delete (properties are archived, not deleted); four measures created automatically when a checklist starts.
+- **Commit:** a32d89b "Add House Checklist data model, success criteria and AI-usage log"
 
 ---
 
@@ -150,6 +151,26 @@ This log is a graded part of CA2. It feeds the AI Fluency declaration (Delegatio
   - Plain HTML with a little CSS, kept simple on purpose so Week 6 can redesign it.
   - No CSRF protection on forms yet (for the Week 8 security work).
 - **Commit:** [ ]
+
+---
+
+### Entry 7: Independent review of the Week 3 scaffold
+
+- **Date:** 2026-11-09
+- **Tool:** ChatGPT (GPT-6)
+- **Task (why I used AI here):** The Week 3 brief asks for the AI-generated scaffold to be reviewed by a different model. Haiku wrote it, so I used ChatGPT to review it.
+- **Prompt (verbatim):** I attached the scaffold as a zip and the specification, and wrote:
+
+  ```text
+  Review this Flask application for correctness, structure and security. List concrete problems with file and line. Do not rewrite it.
+  ```
+
+- **What it produced:** 8 findings with file, line and severity, a list of what was done well, and a priority order. No files changed.
+- **Decision:** Accepted all 8 findings after checking, but lowered the severity of two.
+- **Why:** Every finding was real when I checked it against the code. Rating debug mode and CSRF "High" was too much for an app that only runs on my laptop.
+- **What I checked:** Each finding against commit 28b7464, line by line. Compared it with the later Claude Opus review in `docs/week03-review.md`.
+- **Decisions the AI made that I did not specify:** It chose the severity levels and the priority order itself.
+- **Commit:** [added later, with this log update]
 
 ---
 
