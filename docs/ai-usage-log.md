@@ -214,6 +214,26 @@ This log is a graded part of CA2. It feeds the AI Fluency declaration (Delegatio
 
 ---
 
+### Entry 10: Fix the submit rule and add photo delete (Week 6 review)
+
+- **Date:** 2026-12-09
+- **Tool:** Claude (Opus 5.5)
+- **Task (why I used AI here):** My Week 6 heuristic review found two problems that need code, not just new templates: a checklist could be submitted with an Applicable attic and no attic area, and a wrong photo couldn't be deleted (which also locked the measure as Applicable). I fixed them before the redesign so the new templates have a delete to show.
+- **Prompt (verbatim):**
+
+  ```text
+  Fix two problems from my Week 6 review. 1) Submitting a checklist must fail if Attic Insulation is Applicable but has no attic area, with a clear message; add this to the submit rule in db.py and to docs/data-model.md. 2) Let the surveyor delete a photo while the checklist is Draft or Returned: a db.py function, a route, a Delete button under each photo, and the image file removed too. Add tests for both. Don't change the page layout; that's for the redesign.
+  ```
+
+- **What it produced:** a new check in `submit_checklist` and a new `delete_photograph` in `db.py`; a `POST /photos/<id>/delete` route in `app.py`; a "Delete photo" button in `templates/checklist.html`; rule 5 and a "What I changed after testing" row in `docs/data-model.md`; 8 new tests.
+- **Decision:** Accepted
+- **Why:** It fixed both problems without changing the layout, and the new submit test fails on the old code and passes on the new.
+- **What I checked:** ran the tests (121 OK); in the app, returned HC-0004 as the PM, then as the surveyor deleted its photo and uploaded a replacement.
+- **Decisions the AI made that I did not specify:** the photo check runs before the attic area check, so a checklist missing both asks for the photo first; only the surveyor who started the checklist can delete its photos (a PM gets "not allowed"); the area check only covers attic for now, with a note that cavity, EWI and internal get the same check when they're built.
+- **Commit:** 4398ed5 "Require an attic area before submit; let surveyors delete a photo (Week 6 review)"
+
+---
+
 ## Template for new entries
 
 Copy the block below for each entry.
