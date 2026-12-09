@@ -266,6 +266,58 @@ class TestNotFound(DatabaseTestCase):
         self.assertFalse(db.delete_attic_area(self.surveyor, 999, db_path=self.db_path))
 
 
+# One fixed UPDATE per limited column (schema/004_length_limits.sql).
+# Written out in full so no SQL is glued together in code.
+UPDATE_SQL = {
+    "property_reference": "UPDATE scheme_property SET property_reference = ?",
+    "homeowner_name": "UPDATE scheme_property SET homeowner_name = ?",
+    "address": "UPDATE scheme_property SET address = ?",
+    "project_manager": "UPDATE scheme_property SET project_manager = ?",
+    "review_comments": "UPDATE house_checklist SET review_comments = ?",
+    "area_name": "UPDATE attic_insulation_area SET area_name = ?",
+    "attic_notes": "UPDATE attic_insulation_area SET attic_notes = ?",
+    "area_label": "UPDATE photograph SET area_label = ?",
+    "photo_caption": "UPDATE photograph SET photo_caption = ?",
+}
+
+
+class TestLengthLimitsInDatabase(DatabaseTestCase):
+    """schema/004_length_limits.sql: the database refuses text that is too long,
+    even when the value goes in directly with SQL and never passes through db.py."""
+
+    def setUp(self):
+        super().setUp()
+        # One row in every table that has a limit, so UPDATE has something to change
+        checklist = self.start()
+        attic = self.make_attic_applicable(checklist)
+        db.add_attic_area(self.surveyor, attic, db_path=self.db_path, **GOOD_ATTIC)
+        db.add_photograph(self.surveyor, attic, "photos/HC-0001/1/attic-1.jpg", db_path=self.db_path)
+
+    def test_every_limit_in_db_py_is_also_in_the_database(self):
+        self.assertEqual(set(UPDATE_SQL), set(db.MAX_LENGTH))
+
+    def test_too_long_update_rejected(self):
+        for column, limit in db.MAX_LENGTH.items():
+            with self.subTest(column=column):
+                with closing_conn(self) as conn, self.assertRaises(sqlite3.IntegrityError) as caught:
+                    conn.execute(UPDATE_SQL[column], ("x" * (limit + 1),))
+                self.assertIn(f"must be {limit} characters or fewer", str(caught.exception))
+
+    def test_exactly_at_the_limit_accepted(self):
+        for column, limit in db.MAX_LENGTH.items():
+            if column == "property_reference":
+                continue  # changing the key of a property with a checklist is blocked by RESTRICT
+            with self.subTest(column=column), closing_conn(self) as conn:
+                conn.execute(UPDATE_SQL[column], ("x" * limit,))
+
+    def test_too_long_insert_rejected(self):
+        with closing_conn(self) as conn, self.assertRaises(sqlite3.IntegrityError) as caught:
+            conn.execute("INSERT INTO scheme_property (property_reference, homeowner_name, address, eircode) "
+                         "VALUES ('HC-0002', 'A Person', ?, 'D02XY45')", ("x" * 201,))
+        self.assertIn("Address must be 200 characters or fewer", str(caught.exception))
+        self.assertIsNone(db.get_property("HC-0002", db_path=self.db_path))
+
+
 class TestPersistence(DatabaseTestCase):
     def test_data_survives_reopening_the_file(self):
         checklist = self.start()
