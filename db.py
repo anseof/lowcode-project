@@ -489,6 +489,22 @@ def get_photograph(photograph_id, db_path=None):
             "SELECT * FROM photograph WHERE photograph_id = ?", (photograph_id,)).fetchone())
 
 
+def delete_photograph(surveyor_id, photograph_id, db_path=None):
+    """Week 6 review: a wrong photo can be removed while the checklist is Draft or Returned.
+    Returns the photo's file_location so the web layer can delete the file,
+    or None if there is no such photo."""
+    with closing(get_connection(db_path)) as conn, conn:
+        photo = conn.execute(
+            "SELECT checklist_measure_id, file_location FROM photograph WHERE photograph_id = ?",
+            (photograph_id,),
+        ).fetchone()
+        if photo is None:
+            return None
+        _require_editable(_checklist_for_measure(conn, photo["checklist_measure_id"]), surveyor_id)
+        conn.execute("DELETE FROM photograph WHERE photograph_id = ?", (photograph_id,))
+        return photo["file_location"]
+
+
 def list_photographs(checklist_measure_id, db_path=None):
     with closing(get_connection(db_path)) as conn:
         rows = conn.execute(
@@ -501,7 +517,8 @@ def list_photographs(checklist_measure_id, db_path=None):
 # ---------------------------------------------------------------- review workflow
 
 def submit_checklist(surveyor_id, checklist_id, db_path=None):
-    """Business rule 5: every measure marked, every Applicable measure has a photo.
+    """Business rule 5: every measure marked, an Applicable attic has an area,
+    every Applicable measure has a photo.
     Returns False if there is no such checklist."""
     with closing(get_connection(db_path)) as conn, conn:
         checklist = conn.execute(
@@ -526,6 +543,18 @@ def submit_checklist(surveyor_id, checklist_id, db_path=None):
             (checklist_id,))]
         if no_photo:
             raise RuleError("Add at least one photo for: " + ", ".join(no_photo) + ".")
+        # Week 6 review: an Applicable attic needs at least one attic area.
+        # (Cavity, EWI and internal get the same check when their area tables are built.)
+        attic_without_area = conn.execute(
+            "SELECT 1 FROM checklist_measure AS m "
+            "WHERE m.checklist_id = ? AND m.measure = 'Attic Insulation' "
+            "AND m.applicability = 'Applicable' "
+            "AND NOT EXISTS (SELECT 1 FROM attic_insulation_area AS a "
+            "                WHERE a.checklist_measure_id = m.checklist_measure_id)",
+            (checklist_id,)).fetchone()
+        if attic_without_area:
+            raise RuleError("Add at least one attic area before you submit: "
+                            "Attic Insulation is marked Applicable but has no areas.")
         conn.execute(
             "UPDATE house_checklist SET status = 'Submitted' WHERE checklist_id = ?",
             (checklist_id,),

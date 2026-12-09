@@ -40,6 +40,8 @@ From the scores above:
 - Colour for status and for the main action, with text as well, never colour alone.
 - Yes/No side by side; short related fields side by side on wider screens.
 - Short help text on fields, e.g. what Applicable means and how to measure insulation depth.
+- Make the chosen photo obvious before uploading (a preview or a bigger file name). While testing the photo delete, I couldn't see that my file was selected: the name shows in small text next to the button.
+- Make Area or Caption required, so every photo says what it shows. With both left blank, a photo has nothing under it.
 
 ## 2. UI specification
 

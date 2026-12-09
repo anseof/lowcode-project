@@ -177,6 +177,35 @@ class TestAtticJourney(WebTestCase):
                          content_type="multipart/form-data")
         self.assertEqual(db.list_photographs(attic), [])
 
+    def test_delete_photo_removes_record_and_file(self):
+        # Week 6 review: a wrong photo couldn't be removed.
+        self.as_surveyor()
+        checklist = self.start()
+        attic = self.make_attic_applicable(checklist)
+        self.client.post(f"/measures/{attic}/photos", data={"photo": (io.BytesIO(PNG), "wrong.png")},
+                         content_type="multipart/form-data")
+        photo = db.list_photographs(attic)[0]
+        path = os.path.join(self.photos.name, photo["file_location"])
+        self.assertTrue(os.path.exists(path))
+        self.assertIn(b"Delete photo", self.client.get(f"/checklists/{checklist}").data)
+
+        response = self.client.post(f"/photos/{photo['photograph_id']}/delete")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(db.list_photographs(attic), [])
+        self.assertFalse(os.path.exists(path), "the image file is removed too")
+        self.assertEqual(self.client.post("/photos/999/delete").status_code, 404)
+
+    def test_project_manager_cannot_delete_photo(self):
+        self.as_surveyor()
+        checklist = self.start()
+        attic = self.make_attic_applicable(checklist)
+        self.client.post(f"/measures/{attic}/photos", data={"photo": (io.BytesIO(PNG), "a.png")},
+                         content_type="multipart/form-data")
+        photo = db.list_photographs(attic)[0]
+        self.as_pm()
+        self.assertEqual(self.client.post(f"/photos/{photo['photograph_id']}/delete").status_code, 403)
+        self.assertEqual(len(db.list_photographs(attic)), 1)
+
 
     def test_rejected_edit_is_400_and_keeps_old_values(self):
         self.as_surveyor()

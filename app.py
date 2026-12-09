@@ -371,6 +371,26 @@ def upload_photo(measure_id):
     return back
 
 
+@app.post("/photos/<int:photograph_id>/delete")
+@role_required(db.SURVEYOR)
+def delete_photo(photograph_id):
+    record = db.get_photograph(photograph_id)
+    if record is None:
+        abort(404)
+    measure = db.get_measure_by_id(record["checklist_measure_id"])
+    try:
+        file_location = db.delete_photograph(g.user["user_id"], photograph_id)
+    except db.RuleError as error:
+        flash(str(error), "error")
+    else:
+        # The record is gone, so remove the image file too.
+        path = os.path.join(app.config["PHOTO_FOLDER"], file_location)
+        if os.path.exists(path):
+            os.remove(path)
+        flash("Photo deleted.", "success")
+    return redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
+
+
 @app.get("/photos/<int:photograph_id>")
 @login_required
 def photo(photograph_id):

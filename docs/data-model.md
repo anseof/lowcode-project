@@ -135,7 +135,7 @@ Photos link to the measure, not to a single area. Linking to an individual area 
 2. Only a Project Manager can add a property or move its stage on.
 3. Only a Surveyor can start, edit and submit a checklist, and only while it is Draft or Returned.
 4. A checklist can be saved as Draft with sections incomplete.
-5. **Submit** (Draft or Returned to Submitted) is refused unless every measure is marked Applicable or Not Applicable, and every Applicable measure has at least one photograph.
+5. **Submit** (Draft or Returned to Submitted) is refused unless every measure is marked Applicable or Not Applicable, every Applicable measure has at least one photograph, and an Applicable Attic Insulation has at least one attic area (added after the Week 6 review; the other measures get the same check when their area tables are built). While a checklist is Draft or Returned, the surveyor can delete a wrong photo.
 6. Areas can only be added under a measure that is Applicable, and only of the matching type (attic areas under Attic Insulation).
 7. Only a Project Manager can **Approve** or **Return** a Submitted checklist. Returning needs a comment. A Returned checklist goes back to the surveyor to fix and resubmit, not a new checklist.
 8. An Approved checklist cannot be edited.
@@ -282,6 +282,7 @@ Page 2 of the ERD ("wider scope"): General Checklist, Heat Pump, Rooms, Radiator
 | 2026-12-05 | Inspection Type is set from the property's Current Stage, and a property has at most one Pre and one Post Works checklist | The draft left open how Inspection Type is decided. This stops a surveyor picking the wrong type |
 | 2026-12-05 | Added `is_archived` to Scheme Property; Internal Drylining became Internal Wall Insulation (Phase 3) | Archiving is how a property leaves the programme without breaking my RESTRICT rule. Drylining fields weren't defined yet |
 | 2026-12-07 | Nothing changed in the schema after the 76 constraint and rule tests passed | Testing showed the database rejects an Eircode typed with a space, so the app has to tidy it before saving, which it does |
+| 2026-12-09 | Submit now needs at least one attic area when Attic Insulation is Applicable, and a surveyor can delete a photo while the checklist is Draft or Returned | My Week 6 review: I submitted a checklist with a photo and no attic area, and a wrong photo couldn't be removed (it also stopped the measure going back to Not Applicable) |
 
 ## Bad insert tests (tools/sql.py)
 
