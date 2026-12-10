@@ -107,4 +107,21 @@ Checked on 2026-12-09 after the Tailwind redesign (commit 7d15665).
 
 ## 6. Scores after the redesign (stretch)
 
-[to do]
+Re-scored on 2026-12-10, same attic journey as before, as a surveyor and as a project manager.
+
+| Heuristic | Before | After | Evidence |
+|---|---|---|---|
+| Visibility of system status | 2 | 4 | Messages are full-width green "Done:" and red "Problem:" boxes, marking a measure gives a message, and each success message says the next step. The status is a coloured pill with the word in it. Next version: a "what's left to do" status, once the other measures are built. |
+| Match to the real world | 4 | 5 | Marking attic Applicable opens the area form straight away, with a smaller "Add another area (e.g. extension)" button, and each area needs its own photo, which is how an inspection goes. Labels say "Area of the attic", not "Attic insulation". |
+| User control and freedom | 2 | 4 | Photos can be deleted while Draft or Returned, and every form has Cancel or Back. I decided against withdrawing a submitted checklist; Submit now asks first instead. |
+| Consistency and standards | 4 | 5 | All pages share one set of styles. Every action is a button, one blue main action per screen, red outlines for Remove, Delete and Archive. |
+| Error prevention | 3 | 5 | Submit checks for an attic area and a photo of every area, a photo needs an Area or Caption, an area with photos can't be removed, attic numbers are whole (area 10 m² or more), and Submit asks "are you sure" first. |
+| Recognition rather than recall | 3 | 4 | The attic form names the property, and the photo's Area is picked from a list. 4 rather than 5 until I've tested it with the other measures built. |
+| Flexibility and efficiency of use | 2 | 4 | One tap per measure, the area form opens by itself, photos come last, and the only area is already picked. 4 until tested with all four measures. |
+| Aesthetic and minimalist design | 3 | 4 | Colour for status and the main action, cards, short fields side by side, the photo form folded away once there's a photo. The look could be improved, but it's simple and clear. |
+| Help users recover from errors | 3 | 4 | Big red messages that say what to do, submit names every area still missing a photo, and number boxes show their rule and turn red when you leave them with a wrong value. The browser's own pop-ups still use its wording. |
+| Help and documentation | 1 | 5 | Help text under each measure, rules under the number boxes, and next-step messages. Surveyors already fill in paper versions of this checklist, so they don't need more than that. |
+
+**Total: 44 / 50** (was 27).
+
+**Did anything get worse?** Two things take an extra step: removing an area with photos (delete the photos first) and submitting (confirm first). Both are on purpose, to protect the evidence. The other is the Tailwind CDN: the old page worked without internet, and the new one loses its styles with no connection, which matters for surveyors in rural houses with poor signal. That's another reason to switch to a built CSS file (section 5).

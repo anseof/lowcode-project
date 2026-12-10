@@ -276,6 +276,35 @@ This log is a graded part of CA2. It feeds the AI Fluency declaration (Delegatio
 
 ---
 
+### Entry 13: Follow-up changes while testing and re-scoring the redesign (Week 6)
+
+- **Date:** 2026-12-09 and 2026-12-10
+- **Tool:** Claude (Opus 5.5)
+- **Task (why I used AI here):** fixing what I found while doing the accessibility checks and re-scoring the heuristics on the new design, and drafting sections 3 to 6 of the review from my results. I tested each change in the app before moving on.
+- **Prompt (verbatim):** these came up in conversation rather than one prompt. My requests, in order, quoted exactly as I typed them in the chat, spelling included:
+
+  ```text
+  maybe it could be a slighlty biger boundry witdh?
+  ok help me with the help text
+  ok please do that   [block removing an area that has photos]
+  yes i think it should have a photo as it is another attic really
+  should the wording change if no photos for any area
+  I don't think we should allow a surveyor to make changes after submit, but maybe should have a quesion when they press submit asking if they are happy to subkit?
+  yes change it.   [rename the PM's "Move" button]
+  Just noticed that it says Attic Insulation and then M2 in brackets - really I should be saying there - Area of the Attic rather than Attic Insulation. Also needs to be a value greater than 9 and a whole number. for existing depth also whole number and 0 is an option
+  again they should be Area rather than insulation and whole number and 0 is an option
+  do you think maybe it could let the user know after they have typed rather than waiting to find out when try to submit?
+  ```
+
+- **What it produced:** a thicker focus outline and darker hint text (`_ui.html`); my help text for each measure; business rule 10 (an area with photos can't be removed) and a stricter rule 5 (every attic area needs its own photo) in `db.py`; a confirm step before submit; "Change stage" button; migration 005 for whole-number areas, with new labels and rules shown under the boxes; a red border on a wrong value; sections 3 to 6 of `docs/week06-ui-review.md`; `data-model.md` updated. 141 tests.
+- **Decision:** Modified
+- **Why:** I asked for most of these myself after testing. I turned down two of the AI's suggestions: the PM marking which measures are planned (the surveyor keeps deciding), and help text on measuring depth (surveyors already know).
+- **What I checked:** keyboard, contrast, landmarks, labels and 200% zoom on the new design; tried each change in the app (removing an area with a photo, submitting with an area missing its photo, a 9 and a 48.5 in the attic area, the red border); ran the tests; re-scored all ten heuristics myself.
+- **Decisions the AI made that I did not specify:** renaming an area also renames its photos' labels; the submit message names every area missing a photo at once; the submit check is a fold-out panel, not a pop-up; the whole-number rules are database triggers as well as form rules; the rule text sits under each number box; the "got worse" point about the CDN needing internet in section 6 (I agreed with it).
+- **Commit:** [add after committing]
+
+---
+
 ## Template for new entries
 
 Copy the block below for each entry.
