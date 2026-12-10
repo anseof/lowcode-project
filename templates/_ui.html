@@ -1,0 +1,43 @@
+{#- Shared styles and help text for every page (Week 6 redesign).
+    Pages use these with: {% import "_ui.html" as ui %}
+    Change a style here and it changes everywhere. -#}
+
+{#- Visible focus ring for every link, button and input (spec: focus states visible). -#}
+{% set focus = "focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-blue-950" %}
+
+{#- The one main action on a screen: filled blue. -#}
+{% set primary = "inline-flex items-center justify-center rounded-md bg-blue-700 px-5 py-2.5 font-semibold text-white hover:bg-blue-800 " ~ focus %}
+{#- Every other action: outlined. -#}
+{% set secondary = "inline-flex items-center justify-center rounded-md border border-slate-500 bg-white px-4 py-2 font-medium text-slate-900 hover:bg-slate-100 " ~ focus %}
+{% set small = "inline-flex items-center justify-center rounded-md border border-slate-500 bg-white px-3 py-1.5 text-sm font-medium text-slate-900 hover:bg-slate-100 " ~ focus %}
+{% set danger = "inline-flex items-center justify-center rounded-md border border-red-700 bg-white px-3 py-1.5 text-sm font-medium text-red-800 hover:bg-red-50 " ~ focus %}
+{#- A measure's current choice (Applicable / Not Applicable). -#}
+{% set chosen = "inline-flex flex-1 items-center justify-center rounded-md border-2 border-slate-900 bg-slate-900 px-4 py-2.5 font-semibold text-white sm:flex-none " ~ focus %}
+{% set choice = "inline-flex flex-1 items-center justify-center rounded-md border-2 border-slate-400 bg-white px-4 py-2.5 font-medium text-slate-900 hover:bg-slate-100 sm:flex-none " ~ focus %}
+
+{% set link = "font-medium text-blue-800 underline underline-offset-2 hover:text-blue-950 " ~ focus %}
+{% set label = "block font-medium text-slate-900" %}
+{% set input = "mt-1 block w-full rounded-md border border-slate-500 bg-white px-3 py-2 text-base text-slate-900 placeholder:text-slate-600 user-invalid:border-2 user-invalid:border-red-700 " ~ focus %}
+{% set help = "mt-1 text-sm text-slate-700" %}
+{% set card = "rounded-lg border border-slate-300 bg-white p-4 shadow-sm sm:p-6" %}
+{% set h2 = "text-2xl font-bold text-slate-900" %}
+{% set h3 = "text-lg font-semibold text-slate-900" %}
+
+{#- Status pill: the colour helps, the word does the work (spec: colour is never the only signal). -#}
+{% macro pill(status) -%}
+{%- set colours = {
+    "Draft": "bg-slate-200 text-slate-900 border-slate-500",
+    "Submitted": "bg-blue-100 text-blue-950 border-blue-700",
+    "Returned": "bg-amber-100 text-amber-950 border-amber-700",
+    "Approved": "bg-green-100 text-green-950 border-green-700",
+} -%}
+<span class="inline-block rounded-full border px-3 py-0.5 text-sm font-semibold {{ colours.get(status, 'bg-slate-100 text-slate-900 border-slate-500') }}">{{ status }}</span>
+{%- endmacro %}
+
+{#- Help text under each measure's Applicable / Not Applicable buttons (wording: Seona). -#}
+{% set measure_help = {
+    "Attic Insulation": "Applicable if this measure is planned for the house (check with the PM if you've been asked to add it) and you can see it's needed. Not Applicable if it isn't planned, or what you see on site rules it out.",
+    "Cavity Wall Insulation": "Applicable if this measure is planned for the house (check with the PM if you've been asked to add it) and you can see it's needed. Not Applicable if it isn't planned, or what you see on site rules it out.",
+    "External Wall Insulation": "Applicable if this measure is planned for the house (check with the PM if you've been asked to add it) and you can see it's needed. Not Applicable if it isn't planned, or what you see on site rules it out.",
+    "Internal Wall Insulation": "Applicable if this measure is planned for the house (check with the PM if you've been asked to add it) and you can see it's needed. Not Applicable if it isn't planned, or what you see on site rules it out.",
+} %}

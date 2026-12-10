@@ -51,9 +51,9 @@ class TestUniqueRules(DatabaseTestCase):
     def test_same_photo_file_twice_rejected(self):
         checklist = self.start()
         attic = self.make_attic_applicable(checklist)
-        db.add_photograph(self.surveyor, attic, "photos/a.jpg", db_path=self.db_path)
+        db.add_photograph(self.surveyor, attic, "photos/a.jpg", photo_caption="Test photo", db_path=self.db_path)
         with self.assertRaises(sqlite3.IntegrityError):
-            db.add_photograph(self.surveyor, attic, "photos/a.jpg", db_path=self.db_path)
+            db.add_photograph(self.surveyor, attic, "photos/a.jpg", photo_caption="Test photo", db_path=self.db_path)
 
 
 class TestCheckRules(DatabaseTestCase):
@@ -121,11 +121,10 @@ class TestCheckRules(DatabaseTestCase):
         checklist = self.start()
         attic = self.make_attic_applicable(checklist)
         bad_values = {
-            "attic_insulation_m2": 0,
             "existing_attic_depth_mm": -10,
             "roof_vents_required": 2,
             "sloping_ceiling_insulation_m2": -1,
-            "flat_roof_insulation_m2": -0.5,
+            "flat_roof_insulation_m2": -1,
             "attic_hatch_to_be_cut": 3,
         }
         for field, value in bad_values.items():
@@ -134,6 +133,29 @@ class TestCheckRules(DatabaseTestCase):
                     db.add_attic_area(self.surveyor, attic, db_path=self.db_path,
                                       **{**GOOD_ATTIC, field: value})
                 self.assertIn("CHECK", str(caught.exception))
+
+    def test_attic_numbers_are_whole_and_area_at_least_10(self):
+        # Migration 005 (Week 6 re-score): whole m² and mm; attic area 10 m² or more.
+        checklist = self.start()
+        attic = self.make_attic_applicable(checklist)
+        bad_values = [
+            ("attic_insulation_m2", 0), ("attic_insulation_m2", 9), ("attic_insulation_m2", 48.5),
+            ("existing_attic_depth_mm", 12.5),
+            ("sloping_ceiling_insulation_m2", 2.5), ("flat_roof_insulation_m2", 0.5),
+        ]
+        for field, value in bad_values:
+            with self.subTest(field=field, value=value):
+                with self.assertRaises(sqlite3.IntegrityError) as caught:
+                    db.add_attic_area(self.surveyor, attic, db_path=self.db_path,
+                                      **{**GOOD_ATTIC, field: value})
+                self.assertIn("whole number", str(caught.exception))
+        area = db.add_attic_area(self.surveyor, attic, db_path=self.db_path,
+                                 **{**GOOD_ATTIC, "attic_insulation_m2": 10,
+                                    "existing_attic_depth_mm": 0,
+                                    "sloping_ceiling_insulation_m2": 0, "flat_roof_insulation_m2": 0})
+        with self.assertRaises(sqlite3.IntegrityError):
+            db.update_attic_area(self.surveyor, area, db_path=self.db_path,
+                                 **{**GOOD_ATTIC, "attic_insulation_m2": 9.5})
 
     def test_archived_flag_only_zero_or_one(self):
         self.assert_check_fails("UPDATE scheme_property SET is_archived = 2")
@@ -241,7 +263,7 @@ class TestDeleteRuleRestrict(DatabaseTestCase):
     def test_measure_with_photo_cannot_be_deleted(self):
         checklist = self.start()
         attic = self.make_attic_applicable(checklist)
-        db.add_photograph(self.surveyor, attic, "photos/a.jpg", db_path=self.db_path)
+        db.add_photograph(self.surveyor, attic, "photos/a.jpg", photo_caption="Test photo", db_path=self.db_path)
         with closing_conn(self) as conn, self.assertRaises(sqlite3.IntegrityError):
             conn.execute("DELETE FROM checklist_measure WHERE checklist_measure_id = ?", (attic,))
 
@@ -291,7 +313,7 @@ class TestLengthLimitsInDatabase(DatabaseTestCase):
         checklist = self.start()
         attic = self.make_attic_applicable(checklist)
         db.add_attic_area(self.surveyor, attic, db_path=self.db_path, **GOOD_ATTIC)
-        db.add_photograph(self.surveyor, attic, "photos/HC-0001/1/attic-1.jpg", db_path=self.db_path)
+        db.add_photograph(self.surveyor, attic, "photos/HC-0001/1/attic-1.jpg", photo_caption="Test photo", db_path=self.db_path)
 
     def test_every_limit_in_db_py_is_also_in_the_database(self):
         self.assertEqual(set(UPDATE_SQL), set(db.MAX_LENGTH))

@@ -94,13 +94,13 @@ Table-level rule: UNIQUE (checklist_id, measure). All four rows are created auto
 | attic_area_id | INTEGER | yes | PRIMARY KEY | 1 |
 | checklist_measure_id | INTEGER | yes | NOT NULL, FOREIGN KEY to Checklist Measure | 1 |
 | area_name | TEXT | yes | NOT NULL | Main attic |
-| attic_insulation_m2 | REAL | yes | NOT NULL, CHECK > 0 | 48.5 |
-| existing_attic_depth_mm | INTEGER | yes | NOT NULL, CHECK >= 0 | 100 |
+| attic_insulation_m2 | REAL | yes | NOT NULL, CHECK > 0; whole number, 10 or more (005). Shown as "Area of the attic (m²)" | 48 |
+| existing_attic_depth_mm | INTEGER | yes | NOT NULL, CHECK >= 0; whole number (005) | 100 |
 | roof_vents_required | INTEGER | yes | NOT NULL, CHECK 0 or 1 (No/Yes) | 1 |
 | soffit_vents_required | INTEGER | yes | NOT NULL, CHECK 0 or 1 | 0 |
-| sloping_ceiling_insulation_m2 | REAL | no | CHECK >= 0 if entered | 6.0 |
+| sloping_ceiling_insulation_m2 | REAL | no | CHECK >= 0 if entered; whole number (005). Shown as "Sloping ceiling area" | 6 |
 | tiles_to_be_lifted | INTEGER | yes | NOT NULL, CHECK 0 or 1 | 0 |
-| flat_roof_insulation_m2 | REAL | no | CHECK >= 0 if entered | |
+| flat_roof_insulation_m2 | REAL | no | CHECK >= 0 if entered; whole number (005). Shown as "Flat roof area" | |
 | attic_hatch_to_be_cut | INTEGER | yes | NOT NULL, CHECK 0 or 1 | 1 |
 | attic_notes | TEXT | no | | Hatch too small for access |
 
@@ -111,11 +111,11 @@ Table-level rule: UNIQUE (checklist_id, measure). All four rows are created auto
 | photograph_id | INTEGER | yes | PRIMARY KEY | 1 |
 | checklist_measure_id | INTEGER | yes | NOT NULL, FOREIGN KEY to Checklist Measure | 1 |
 | file_location | TEXT | yes | NOT NULL, UNIQUE. Path of the stored image file | photos/HC-0001/1/attic-1.jpg |
-| area_label | TEXT | no | optional free text, e.g. which attic space | Main attic |
-| photo_caption | TEXT | no | | Existing insulation depth |
+| area_label | TEXT | no | which area the photo shows. Area or caption is required (rule 9) | Main attic |
+| photo_caption | TEXT | no | Area or caption is required (rule 9) | Existing insulation depth |
 | uploaded_at | TEXT | yes | NOT NULL, ISO timestamp set automatically | 2026-11-11T10:42:00Z |
 
-Photos link to the measure, not to a single area. Linking to an individual area is optional, through `area_label`.
+Photos link to the measure, not to a single area. A photo names its area through `area_label`. Since Week 6, every attic area needs at least one photo labelled with its name before submit (rule 5).
 
 ### CWI Area (Phase 2, same pattern as attic)
 
@@ -135,10 +135,12 @@ Photos link to the measure, not to a single area. Linking to an individual area 
 2. Only a Project Manager can add a property or move its stage on.
 3. Only a Surveyor can start, edit and submit a checklist, and only while it is Draft or Returned.
 4. A checklist can be saved as Draft with sections incomplete.
-5. **Submit** (Draft or Returned to Submitted) is refused unless every measure is marked Applicable or Not Applicable, and every Applicable measure has at least one photograph.
+5. **Submit** (Draft or Returned to Submitted) is refused unless every measure is marked Applicable or Not Applicable, every Applicable measure has at least one photograph, an Applicable Attic Insulation has at least one attic area, and every attic area has at least one photo labelled with its name (each area check added during Week 6; the other measures get the same check when their area tables are built). While a checklist is Draft or Returned, the surveyor can delete a wrong photo.
 6. Areas can only be added under a measure that is Applicable, and only of the matching type (attic areas under Attic Insulation).
 7. Only a Project Manager can **Approve** or **Return** a Submitted checklist. Returning needs a comment. A Returned checklist goes back to the surveyor to fix and resubmit, not a new checklist.
 8. An Approved checklist cannot be edited.
+9. Every photo needs an Area or a Caption (or both), so it says what it shows. A photo with both blank is refused (added in the Week 6 redesign).
+10. An area can't be removed while any photo is labelled with its name: delete those photos first. Renaming an area renames the label on its photos too (added after testing the Week 6 redesign).
 
 ## Relationships
 
@@ -266,7 +268,7 @@ erDiagram
 
 **Photographs belong to Checklist Measure, with a text label for the area (built).** My original ERD had an "Area Reference" on each photo, but that would have to point into any one of four area tables, and a foreign key can only point at one table. So a photo links to its measure by a real foreign key, and `area_label` is short free text naming the area. This matches the rule of at least one photo per applicable measure, with area-level photos optional.
 
-**The alternative I didn't build: one Insulation Area table.** I could have merged the four area tables into a single Insulation Area table holding measure, area name, m² and notes, with the measure-specific fields (attic depth, cavity depth, wall finish and so on) as optional columns. A photo could then point at an exact area with a proper foreign key. The cost is a wide table where most columns are empty on any given row, and NOT NULL rules that can't be applied to measure-specific fields without CHECKs that depend on the measure. I chose separate tables plus a text label because the required fields per measure stay enforced by the database. With hindsight, if area-level photo evidence turns out to matter for quality assurance, the merged table would be the better design.
+**The alternative I didn't build: one Insulation Area table.** I could have merged the four area tables into a single Insulation Area table holding measure, area name, m² and notes, with the measure-specific fields (attic depth, cavity depth, wall finish and so on) as optional columns. A photo could then point at an exact area with a proper foreign key. The cost is a wide table where most columns are empty on any given row, and NOT NULL rules that can't be applied to measure-specific fields without CHECKs that depend on the measure. I chose separate tables plus a text label because the required fields per measure stay enforced by the database. With hindsight, if area-level photo evidence turns out to matter for quality assurance, the merged table would be the better design. Testing in Week 6 showed the cost: removing an area left its photo labelled with an area that no longer existed, so the app now has to guard that link by hand (rule 10).
 
 ## Out of scope
 
@@ -282,6 +284,11 @@ Page 2 of the ERD ("wider scope"): General Checklist, Heat Pump, Rooms, Radiator
 | 2026-12-05 | Inspection Type is set from the property's Current Stage, and a property has at most one Pre and one Post Works checklist | The draft left open how Inspection Type is decided. This stops a surveyor picking the wrong type |
 | 2026-12-05 | Added `is_archived` to Scheme Property; Internal Drylining became Internal Wall Insulation (Phase 3) | Archiving is how a property leaves the programme without breaking my RESTRICT rule. Drylining fields weren't defined yet |
 | 2026-12-07 | Nothing changed in the schema after the 76 constraint and rule tests passed | Testing showed the database rejects an Eircode typed with a space, so the app has to tidy it before saving, which it does |
+| 2026-12-09 | Submit now needs at least one attic area when Attic Insulation is Applicable, and a surveyor can delete a photo while the checklist is Draft or Returned | My Week 6 review: I submitted a checklist with a photo and no attic area, and a wrong photo couldn't be removed (it also stopped the measure going back to Not Applicable) |
+| 2026-12-10 | Attic area, sloping ceiling and flat roof areas are whole m², and the attic area must be 10 m² or more; depth is whole mm (migration 005, triggers). Labels now say "Area" not "insulation" | Re-scoring the Week 6 redesign: the form said "Attic insulation (m²)" when it's the area of the attic being measured, and allowed decimals and tiny areas that aren't real on site |
+| 2026-12-09 | Submit now needs a photo of every attic area, matched by the photo's Area (rule 5) | Testing the Week 6 redesign: an extension is really another attic, so one photo for the whole attic measure wasn't enough evidence |
+| 2026-12-09 | An area can't be removed while photos are labelled with it, and renaming an area updates its photos' labels (rule 10) | Testing the Week 6 redesign: I removed an extension and its photo stayed, labelled with an area that no longer existed |
+| 2026-12-09 | Every photo needs an Area or a Caption (rule 9) | My Week 6 review: with both left blank, a photo has nothing under it to say what it shows |
 
 ## Bad insert tests (tools/sql.py)
 

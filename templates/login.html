@@ -1,12 +1,19 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui %}
 {% block title %}Log in{% endblock %}
 {% block content %}
-<h2>Log in</h2>
-<form method="post">
-  <label for="email">Email</label>
-  <input id="email" name="email" type="email" required autofocus>
-  <label for="password">Password</label>
-  <input id="password" name="password" type="password" required>
-  <p><button type="submit">Log in</button></p>
-</form>
+<section class="{{ ui.card }} mx-auto max-w-md">
+  <h1 class="{{ ui.h2 }}">Log in</h1>
+  <form method="post" class="mt-4 space-y-4">
+    <div>
+      <label for="email" class="{{ ui.label }}">Email</label>
+      <input id="email" name="email" type="email" required autofocus autocomplete="username" class="{{ ui.input }}">
+    </div>
+    <div>
+      <label for="password" class="{{ ui.label }}">Password</label>
+      <input id="password" name="password" type="password" required autocomplete="current-password" class="{{ ui.input }}">
+    </div>
+    <button type="submit" class="{{ ui.primary }} w-full">Log in</button>
+  </form>
+</section>
 {% endblock %}

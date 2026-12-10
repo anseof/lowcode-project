@@ -1,41 +1,51 @@
+{% import "_ui.html" as ui %}
 <!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}House Checklist{% endblock %} · House Checklist</title>
-  <style>
-    body { font-family: system-ui, sans-serif; max-width: 60rem; margin: 0 auto; padding: 1rem; line-height: 1.4; }
-    header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #ccc; margin-bottom: 1rem; }
-    table { border-collapse: collapse; width: 100%; margin-bottom: 1rem; }
-    th, td { border: 1px solid #ccc; padding: .4rem; text-align: left; vertical-align: top; }
-    .flash { padding: .5rem; border: 1px solid; margin-bottom: 1rem; }
-    .flash.error { border-color: #b00020; color: #b00020; }
-    .flash.success { border-color: #1b6e20; color: #1b6e20; }
-    .measure { border: 1px solid #ccc; padding: .75rem; margin-bottom: 1rem; }
-    form.inline { display: inline; }
-    label { display: block; margin-top: .5rem; }
-    img.thumb { max-width: 12rem; display: block; }
-    footer { margin-top: 2rem; color: #555; font-size: .85rem; }
-  </style>
+  {# Tailwind's browser build (Play CDN). Fine for the course; swap for a built CSS file before going live. #}
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
 </head>
-<body>
-<header>
-  <h1><a href="{{ url_for('index') }}">House Checklist</a></h1>
-  {% if g.user %}
-  <nav>
-    {{ g.user.user_name }} ({{ g.user.role }})
-    {% if g.user.role == 'Project Manager' %}<a href="{{ url_for('new_property') }}">Add property</a>{% endif %}
-    <form class="inline" method="post" action="{{ url_for('logout') }}"><button type="submit">Log out</button></form>
-  </nav>
-  {% endif %}
+<body class="min-h-screen bg-slate-50 text-base leading-relaxed text-slate-900">
+<header class="border-b border-slate-300 bg-white">
+  <div class="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+    <p class="text-xl font-bold"><a class="text-slate-900 no-underline hover:underline {{ ui.focus }}" href="{{ url_for('index') }}">House Checklist</a></p>
+    {% if g.user %}
+    <nav aria-label="Account" class="flex flex-wrap items-center gap-3 text-sm">
+      <span>{{ g.user.user_name }} <span class="text-slate-700">({{ g.user.role }})</span></span>
+      <form method="post" action="{{ url_for('logout') }}"><button type="submit" class="{{ ui.small }}">Log out</button></form>
+    </nav>
+    {% endif %}
+  </div>
 </header>
-<main>
+<main class="mx-auto max-w-4xl px-4 py-6">
   {% for category, message in get_flashed_messages(with_categories=true) %}
-    <p class="flash {{ category }}" role="alert">{{ message }}</p>
+    {% if category == 'error' %}
+    <p class="mb-6 rounded-md border-l-8 border-red-700 bg-red-50 p-4 text-lg text-red-950" role="alert"><strong>Problem:</strong> {{ message }}</p>
+    {% else %}
+    <p class="mb-6 rounded-md border-l-8 border-green-700 bg-green-50 p-4 text-lg text-green-950" role="status"><strong>Done:</strong> {{ message }}</p>
+    {% endif %}
   {% endfor %}
   {% block content %}{% endblock %}
 </main>
-<footer>Modelled on a real retrofit inspection process. All names, addresses and photos are invented.</footer>
+<footer class="mx-auto max-w-4xl px-4 pb-8 text-sm text-slate-700">Modelled on a real retrofit inspection process. All names, addresses and photos are invented.</footer>
+<script>
+  // Show a preview of the chosen photo before it's uploaded (Week 6 spec).
+  document.querySelectorAll("input[type=file][data-preview]").forEach(function (input) {
+    input.addEventListener("change", function () {
+      var preview = document.getElementById(input.dataset.preview);
+      var file = input.files[0];
+      if (file && file.type.indexOf("image/") === 0) {
+        preview.src = URL.createObjectURL(file);
+        preview.alt = "Preview of " + file.name;
+        preview.hidden = false;
+      } else {
+        preview.hidden = true;
+      }
+    });
+  });
+</script>
 </body>
 </html>

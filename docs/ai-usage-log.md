@@ -214,6 +214,97 @@ This log is a graded part of CA2. It feeds the AI Fluency declaration (Delegatio
 
 ---
 
+### Entry 10: Fix the submit rule and add photo delete (Week 6 review)
+
+- **Date:** 2026-12-09
+- **Tool:** Claude (Opus 5.5)
+- **Task (why I used AI here):** My Week 6 heuristic review found two problems that need code, not just new templates: a checklist could be submitted with an Applicable attic and no attic area, and a wrong photo couldn't be deleted (which also locked the measure as Applicable). I fixed them before the redesign so the new templates have a delete to show.
+- **Prompt (verbatim):**
+
+  ```text
+  Fix two problems from my Week 6 review. 1) Submitting a checklist must fail if Attic Insulation is Applicable but has no attic area, with a clear message; add this to the submit rule in db.py and to docs/data-model.md. 2) Let the surveyor delete a photo while the checklist is Draft or Returned: a db.py function, a route, a Delete button under each photo, and the image file removed too. Add tests for both. Don't change the page layout; that's for the redesign.
+  ```
+
+- **What it produced:** a new check in `submit_checklist` and a new `delete_photograph` in `db.py`; a `POST /photos/<id>/delete` route in `app.py`; a "Delete photo" button in `templates/checklist.html`; rule 5 and a "What I changed after testing" row in `docs/data-model.md`; 8 new tests.
+- **Decision:** Accepted
+- **Why:** It fixed both problems without changing the layout, and the new submit test fails on the old code and passes on the new.
+- **What I checked:** ran the tests (121 OK); in the app, returned HC-0004 as the PM, then as the surveyor deleted its photo and uploaded a replacement.
+- **Decisions the AI made that I did not specify:** the photo check runs before the attic area check, so a checklist missing both asks for the photo first; only the surveyor who started the checklist can delete its photos (a PM gets "not allowed"); the area check only covers attic for now, with a note that cavity, EWI and internal get the same check when they're built.
+- **Commit:** 4398ed5 "Require an attic area before submit; let surveyors delete a photo (Week 6 review)"
+
+---
+
+### Entry 11: Draft the UI specification (Week 6)
+
+- **Date:** 2026-12-09
+- **Tool:** Claude (Opus 5.5)
+- **Task (why I used AI here):** turning the Week 6 brief's example spec and my own ideas from the heuristic review into one checkable list, before asking for new templates. I'd already decided what to change, so I wanted help with the wording and with spotting which changes need code as well as templates.
+- **Prompt (verbatim):**
+
+  ```text
+  Draft the UI specification for section 2 of docs/week06-ui-review.md. Start from the Week 6 brief's list, then add my ideas from section 1 of the review. Keep it short and specific enough that someone could check each line. Show it to me before saving.
+  ```
+
+- **What it produced:** section 2 of `docs/week06-ui-review.md`: 10 lines from the brief and 11 from my review, with the lines that need `app.py` or `db.py` changes marked *(code)*.
+- **Decision:** Accepted
+- **Why:** every idea from section 1 is in it, each line can be checked with a yes or no, and it adds "keep every route and form field name" from the brief's Step 3.
+- **What I checked:** read it line by line against the brief's list and my "Ideas for the UI specification" before it was saved.
+- **Decisions the AI made that I did not specify:** messages start with "Done:" or "Problem:" so they don't rely on colour; picking the photo's area from a list only covers Attic Insulation for now; a photo preview replaces my "bigger file name" option, and it needs a few lines of JavaScript; "colour for status and main action" was folded into the status pill and primary action lines; the area-or-caption rule is checked by the app, not just the form.
+- **Commit:** 81cd37a "Week 6 UI specification and AI log Entry 11"
+
+---
+
+### Entry 12: Redesign the templates with Tailwind (Week 6)
+
+- **Date:** 2026-12-09
+- **Tool:** Claude (Opus 5.5)
+- **Task (why I used AI here):** rewriting all the templates in Tailwind CSS from my UI specification (brief Step 3), plus the spec lines that need code. Restyling seven templates by hand would take far longer, and the spec gave the AI a checklist to work to.
+- **Prompt (verbatim):**
+
+  ```text
+  Rewrite my Flask templates using Tailwind CSS, following the UI specification in section 2 of docs/week06-ui-review.md. Mobile-first and responsive. Use semantic HTML5 landmarks. Every form input must have an associated label. Status must be indicated by text as well as colour. Keep all existing routes and form field names unchanged. Also make the changes marked (code), with tests. Leave the help text as placeholders for me to write. Show me what you'll change before saving.
+  ```
+
+  Follow-ups after testing it: "yes i want that" (pick the area already when there's only one) and "make the "Add another photo" change." (fold the photo form away once a photo is added).
+
+- **What it produced:** all 7 templates rewritten, and a new `templates/_ui.html` with the shared styles, status pill and help placeholders. In `app.py`: marking attic Applicable opens the area form, next-step messages, property shown on the attic form. In `db.py`: rule 9, a photo needs an Area or a Caption (also in `docs/data-model.md`). 11 new tests (132 in total), and a caption added to 10 older test steps that added a photo without one.
+- **Decision:** Modified
+- **Why:** it matched the spec and kept every route and field name, but testing it showed two things I wanted better: the Area drop-down started on "(none)" with only one area, and the full photo form stayed open after the first photo.
+- **What I checked:** ran the tests on my machine; as a surveyor on HC-0004, marked attic Applicable, added an area and a photo, and checked the messages, the photo preview, the drop-down and "Add another photo".
+- **Decisions the AI made that I did not specify:** Tailwind loads from a CDN (to swap for a built CSS file before the live site); shared styles in one file, `_ui.html`; "Add property" moved from the top bar to a blue button on the properties page; attic areas and properties are cards on every screen size; the selected Applicable button is dark grey with a ✓ so it doesn't compete with the blue Submit; Archive, Remove and Delete are red outlines; the photo form no longer keeps old values when the page is refreshed.
+- **Commit:** 7d15665 "Tailwind redesign from the Week 6 UI spec, with AI log Entry 12"
+
+---
+
+### Entry 13: Follow-up changes while testing and re-scoring the redesign (Week 6)
+
+- **Date:** 2026-12-09 and 2026-12-10
+- **Tool:** Claude (Opus 5.5)
+- **Task (why I used AI here):** fixing what I found while doing the accessibility checks and re-scoring the heuristics on the new design, and drafting sections 3 to 6 of the review from my results. I tested each change in the app before moving on.
+- **Prompt (verbatim):** these came up in conversation rather than one prompt. My requests, in order, quoted exactly as I typed them in the chat, spelling included:
+
+  ```text
+  maybe it could be a slighlty biger boundry witdh?
+  ok help me with the help text
+  ok please do that   [block removing an area that has photos]
+  yes i think it should have a photo as it is another attic really
+  should the wording change if no photos for any area
+  I don't think we should allow a surveyor to make changes after submit, but maybe should have a quesion when they press submit asking if they are happy to subkit?
+  yes change it.   [rename the PM's "Move" button]
+  Just noticed that it says Attic Insulation and then M2 in brackets - really I should be saying there - Area of the Attic rather than Attic Insulation. Also needs to be a value greater than 9 and a whole number. for existing depth also whole number and 0 is an option
+  again they should be Area rather than insulation and whole number and 0 is an option
+  do you think maybe it could let the user know after they have typed rather than waiting to find out when try to submit?
+  ```
+
+- **What it produced:** a thicker focus outline and darker hint text (`_ui.html`); my help text for each measure; business rule 10 (an area with photos can't be removed) and a stricter rule 5 (every attic area needs its own photo) in `db.py`; a confirm step before submit; "Change stage" button; migration 005 for whole-number areas, with new labels and rules shown under the boxes; a red border on a wrong value; sections 3 to 6 of `docs/week06-ui-review.md`; `data-model.md` updated. 141 tests.
+- **Decision:** Modified
+- **Why:** I asked for most of these myself after testing. I turned down two of the AI's suggestions: the PM marking which measures are planned (the surveyor keeps deciding), and help text on measuring depth (surveyors already know).
+- **What I checked:** keyboard, contrast, landmarks, labels and 200% zoom on the new design; tried each change in the app (removing an area with a photo, submitting with an area missing its photo, a 9 and a 48.5 in the attic area, the red border); ran the tests; re-scored all ten heuristics myself.
+- **Decisions the AI made that I did not specify:** renaming an area also renames its photos' labels; the submit message names every area missing a photo at once; the submit check is a fold-out panel, not a pop-up; the whole-number rules are database triggers as well as form rules; the rule text sits under each number box; the "got worse" point about the CDN needing internet in section 6 (I agreed with it).
+- **Commit:** 96a9277 "Week 6 re-score (44/50) and AI log Entry 13" (the changes themselves: 6b92797, eea902b, 6861494, 240cbde, f907703, c3cffdb)
+
+---
+
 ## Template for new entries
 
 Copy the block below for each entry.

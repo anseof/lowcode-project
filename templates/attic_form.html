@@ -1,28 +1,65 @@
 {% extends "base.html" %}
+{% import "_ui.html" as ui %}
 {% block title %}Attic area{% endblock %}
 {% block content %}
-<h2>{{ 'Edit' if area else 'Add' }} attic area</h2>
-<form method="post">
-  <label for="area_name">Area name</label>
-  <input id="area_name" name="area_name" maxlength="100" value="{{ form.area_name or '' }}" placeholder="Main attic" required>
-  <label for="attic_insulation_m2">Attic insulation (m²)</label>
-  <input id="attic_insulation_m2" name="attic_insulation_m2" type="number" step="0.1" min="0.1" value="{{ form.attic_insulation_m2 or '' }}" required>
-  <label for="existing_attic_depth_mm">Existing insulation depth (mm)</label>
-  <input id="existing_attic_depth_mm" name="existing_attic_depth_mm" type="number" step="1" min="0" value="{{ form.existing_attic_depth_mm or '' }}" required>
-  <label for="sloping_ceiling_insulation_m2">Sloping ceiling insulation (m², optional)</label>
-  <input id="sloping_ceiling_insulation_m2" name="sloping_ceiling_insulation_m2" type="number" step="0.1" min="0" value="{{ form.sloping_ceiling_insulation_m2 or '' }}">
-  <label for="flat_roof_insulation_m2">Flat roof insulation (m², optional)</label>
-  <input id="flat_roof_insulation_m2" name="flat_roof_insulation_m2" type="number" step="0.1" min="0" value="{{ form.flat_roof_insulation_m2 or '' }}">
-  {% for name, text in [('roof_vents_required', 'Roof vents required?'), ('soffit_vents_required', 'Soffit vents required?'), ('tiles_to_be_lifted', 'Tiles to be lifted?'), ('attic_hatch_to_be_cut', 'Attic hatch to be cut?')] %}
-  <fieldset>
-    <legend>{{ text }}</legend>
-    <label><input type="radio" name="{{ name }}" value="1" {% if form[name] == '1' %}checked{% endif %} required> Yes</label>
-    <label><input type="radio" name="{{ name }}" value="0" {% if form[name] == '0' %}checked{% endif %}> No</label>
-  </fieldset>
-  {% endfor %}
-  <label for="attic_notes">Notes (optional)</label>
-  <textarea id="attic_notes" name="attic_notes" maxlength="1000" rows="3" cols="50">{{ form.attic_notes or '' }}</textarea>
-  <p><button type="submit">Save attic area</button>
-     <a href="{{ url_for('show_checklist', checklist_id=measure.checklist_id) }}">Cancel</a></p>
-</form>
+<p class="mb-4"><a class="{{ ui.link }}" href="{{ url_for('show_checklist', checklist_id=measure.checklist_id) }}">← Back to the checklist</a></p>
+<section class="{{ ui.card }}">
+  <p class="text-sm font-medium text-slate-700">{{ checklist.property_reference }} · {{ checklist.inspection_type }} checklist</p>
+  <p class="text-sm text-slate-700">{{ checklist.address }}</p>
+  <h1 class="{{ ui.h2 }} mt-2">{{ 'Edit' if area else 'Add' }} attic area</h1>
+
+  <form method="post" class="mt-6 space-y-5">
+    <div>
+      <label for="area_name" class="{{ ui.label }}">Area name</label>
+      <input id="area_name" name="area_name" maxlength="100" value="{{ form.area_name or '' }}" placeholder="Main attic" required class="{{ ui.input }}">
+    </div>
+
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <label for="attic_insulation_m2" class="{{ ui.label }}">Area of the attic (m²)</label>
+        <input id="attic_insulation_m2" name="attic_insulation_m2" type="number" step="1" min="10" inputmode="numeric" value="{{ form.attic_insulation_m2 or '' }}" required aria-describedby="area-rule" class="{{ ui.input }}">
+        <p id="area-rule" class="{{ ui.help }}">Whole number, 10 or more.</p>
+      </div>
+      <div>
+        <label for="existing_attic_depth_mm" class="{{ ui.label }}">Existing insulation depth (mm)</label>
+        <input id="existing_attic_depth_mm" name="existing_attic_depth_mm" type="number" step="1" min="0" inputmode="numeric" value="{{ form.existing_attic_depth_mm or '' }}" required aria-describedby="depth-rule" class="{{ ui.input }}">
+        <p id="depth-rule" class="{{ ui.help }}">Whole number. 0 if there's none.</p>
+      </div>
+      <div>
+        <label for="sloping_ceiling_insulation_m2" class="{{ ui.label }}">Sloping ceiling area (m², optional)</label>
+        <input id="sloping_ceiling_insulation_m2" name="sloping_ceiling_insulation_m2" type="number" step="1" min="0" inputmode="numeric" value="{{ form.sloping_ceiling_insulation_m2 or '' }}" aria-describedby="sloping-rule" class="{{ ui.input }}">
+        <p id="sloping-rule" class="{{ ui.help }}">Whole number, 0 or more.</p>
+      </div>
+      <div>
+        <label for="flat_roof_insulation_m2" class="{{ ui.label }}">Flat roof area (m², optional)</label>
+        <input id="flat_roof_insulation_m2" name="flat_roof_insulation_m2" type="number" step="1" min="0" inputmode="numeric" value="{{ form.flat_roof_insulation_m2 or '' }}" aria-describedby="flat-rule" class="{{ ui.input }}">
+        <p id="flat-rule" class="{{ ui.help }}">Whole number, 0 or more.</p>
+      </div>
+    </div>
+
+    <div class="grid gap-4 sm:grid-cols-2">
+      {% for name, text in [('roof_vents_required', 'Roof vents required?'), ('soffit_vents_required', 'Soffit vents required?'), ('tiles_to_be_lifted', 'Tiles to be lifted?'), ('attic_hatch_to_be_cut', 'Attic hatch to be cut?')] %}
+      <fieldset>
+        <legend class="{{ ui.label }}">{{ text }}</legend>
+        <div class="mt-1 flex gap-3">
+          <label class="flex flex-1 cursor-pointer items-center gap-2 rounded-md border border-slate-500 bg-white px-4 py-2 has-[:checked]:border-2 has-[:checked]:border-slate-900 has-[:checked]:font-semibold">
+            <input type="radio" name="{{ name }}" value="1" {% if form[name] == '1' %}checked{% endif %} required class="size-5 {{ ui.focus }}"> Yes</label>
+          <label class="flex flex-1 cursor-pointer items-center gap-2 rounded-md border border-slate-500 bg-white px-4 py-2 has-[:checked]:border-2 has-[:checked]:border-slate-900 has-[:checked]:font-semibold">
+            <input type="radio" name="{{ name }}" value="0" {% if form[name] == '0' %}checked{% endif %} class="size-5 {{ ui.focus }}"> No</label>
+        </div>
+      </fieldset>
+      {% endfor %}
+    </div>
+
+    <div>
+      <label for="attic_notes" class="{{ ui.label }}">Notes (optional)</label>
+      <textarea id="attic_notes" name="attic_notes" maxlength="1000" rows="3" class="{{ ui.input }}">{{ form.attic_notes or '' }}</textarea>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-4 pt-2">
+      <button type="submit" class="{{ ui.primary }}">Save attic area</button>
+      <a class="{{ ui.link }}" href="{{ url_for('show_checklist', checklist_id=measure.checklist_id) }}">Cancel</a>
+    </div>
+  </form>
+</section>
 {% endblock %}
