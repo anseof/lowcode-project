@@ -31,7 +31,7 @@ def apply_schema(db_path):
 
 GOOD_ATTIC = {
     "area_name": "Main attic",
-    "attic_insulation_m2": 48.5,
+    "attic_insulation_m2": 48,
     "existing_attic_depth_mm": 100,
     "roof_vents_required": 1,
     "soffit_vents_required": 0,

@@ -85,6 +85,7 @@ Checked on 2026-12-09 after the Tailwind redesign (commit 7d15665).
 | Landmarks and labels | Pass | `header`, `nav`, `main` and `footer` are all there (the login page has no `nav`, since nobody is logged in). I clicked every label on the login, add property, attic area, photo and review forms, including each Yes and No, and each one moved to its field. The tests also check every field on every page has a label. |
 | Zoom to 200% | Pass | Checklist, attic form and properties pages: nothing cut off or overlapping, and no sideways scrolling. |
 | 375px wide and tablet | Pass | At 375px (iPhone SE) everything is one column. On a tablet (iPad Mini) the m² boxes and Yes/No questions sit in pairs. |
+| Re-check: red border on a wrong value (10 Dec) | Pass | After adding the whole-number rules, a box with a wrong value turns red when you leave it. Tabbing on, the next box still has the dark focus outline, clearly different from the red. The rule under each number box (e.g. "Whole number, 10 or more.") is always there, so the red isn't the only signal; the rule text is 10.34:1 and the red border about 6.4:1 (borders need 3:1). Still fine at 200% zoom. |
 
 ## 4. What I fixed
 
@@ -94,6 +95,8 @@ Checked on 2026-12-09 after the Tailwind redesign (commit 7d15665).
 - From testing the new design: once a measure has a photo, the upload form folds away behind an "Add another photo" button.
 - From testing the new design: removing an attic area while photos are labelled with it is now refused ("Delete the photos of Extension first"), and renaming an area renames its photos' labels too. Before, removing my test extension left its photo behind, labelled with an area that no longer existed. This is business rule 10 in `docs/data-model.md`.
 - From testing the new design: submit now needs a photo of every attic area, picked in the photo's Area. An extension is really another attic, so one photo for the whole attic wasn't enough (business rule 5).
+- From re-scoring: the attic form said "Attic insulation (m²)" when it's the area being measured. Labels now say "Area of the attic", "Sloping ceiling area" and "Flat roof area", all three are whole numbers (the attic area 10 or more), and the rule is shown under each box before you type. Depth is a whole number, 0 if there's none. These rules are also in the database (migration 005).
+- From re-scoring: the PM's "Move" button is now "Change stage", so it says what it does.
 - Help text: wrote what Applicable means for each measure. I left out help on insulation depth because surveyors already know how to measure it, so that spec line was dropped.
 
 ## 5. What I could not fix, and why

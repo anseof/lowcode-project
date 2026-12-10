@@ -94,13 +94,13 @@ Table-level rule: UNIQUE (checklist_id, measure). All four rows are created auto
 | attic_area_id | INTEGER | yes | PRIMARY KEY | 1 |
 | checklist_measure_id | INTEGER | yes | NOT NULL, FOREIGN KEY to Checklist Measure | 1 |
 | area_name | TEXT | yes | NOT NULL | Main attic |
-| attic_insulation_m2 | REAL | yes | NOT NULL, CHECK > 0 | 48.5 |
-| existing_attic_depth_mm | INTEGER | yes | NOT NULL, CHECK >= 0 | 100 |
+| attic_insulation_m2 | REAL | yes | NOT NULL, CHECK > 0; whole number, 10 or more (005). Shown as "Area of the attic (m²)" | 48 |
+| existing_attic_depth_mm | INTEGER | yes | NOT NULL, CHECK >= 0; whole number (005) | 100 |
 | roof_vents_required | INTEGER | yes | NOT NULL, CHECK 0 or 1 (No/Yes) | 1 |
 | soffit_vents_required | INTEGER | yes | NOT NULL, CHECK 0 or 1 | 0 |
-| sloping_ceiling_insulation_m2 | REAL | no | CHECK >= 0 if entered | 6.0 |
+| sloping_ceiling_insulation_m2 | REAL | no | CHECK >= 0 if entered; whole number (005). Shown as "Sloping ceiling area" | 6 |
 | tiles_to_be_lifted | INTEGER | yes | NOT NULL, CHECK 0 or 1 | 0 |
-| flat_roof_insulation_m2 | REAL | no | CHECK >= 0 if entered | |
+| flat_roof_insulation_m2 | REAL | no | CHECK >= 0 if entered; whole number (005). Shown as "Flat roof area" | |
 | attic_hatch_to_be_cut | INTEGER | yes | NOT NULL, CHECK 0 or 1 | 1 |
 | attic_notes | TEXT | no | | Hatch too small for access |
 
@@ -285,6 +285,7 @@ Page 2 of the ERD ("wider scope"): General Checklist, Heat Pump, Rooms, Radiator
 | 2026-12-05 | Added `is_archived` to Scheme Property; Internal Drylining became Internal Wall Insulation (Phase 3) | Archiving is how a property leaves the programme without breaking my RESTRICT rule. Drylining fields weren't defined yet |
 | 2026-12-07 | Nothing changed in the schema after the 76 constraint and rule tests passed | Testing showed the database rejects an Eircode typed with a space, so the app has to tidy it before saving, which it does |
 | 2026-12-09 | Submit now needs at least one attic area when Attic Insulation is Applicable, and a surveyor can delete a photo while the checklist is Draft or Returned | My Week 6 review: I submitted a checklist with a photo and no attic area, and a wrong photo couldn't be removed (it also stopped the measure going back to Not Applicable) |
+| 2026-12-10 | Attic area, sloping ceiling and flat roof areas are whole m², and the attic area must be 10 m² or more; depth is whole mm (migration 005, triggers). Labels now say "Area" not "insulation" | Re-scoring the Week 6 redesign: the form said "Attic insulation (m²)" when it's the area of the attic being measured, and allowed decimals and tiny areas that aren't real on site |
 | 2026-12-09 | Submit now needs a photo of every attic area, matched by the photo's Area (rule 5) | Testing the Week 6 redesign: an extension is really another attic, so one photo for the whole attic measure wasn't enough evidence |
 | 2026-12-09 | An area can't be removed while photos are labelled with it, and renaming an area updates its photos' labels (rule 10) | Testing the Week 6 redesign: I removed an extension and its photo stayed, labelled with an area that no longer existed |
 | 2026-12-09 | Every photo needs an Area or a Caption (rule 9) | My Week 6 review: with both left blank, a photo has nothing under it to say what it shows |

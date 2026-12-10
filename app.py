@@ -273,10 +273,11 @@ def attic_fields_from_form(form):
 
     fields = {
         "area_name": form.get("area_name", "").strip() or None,
-        "attic_insulation_m2": number("attic_insulation_m2", float),
+        # Whole numbers only (migration 005): m² and mm are measured to the nearest whole unit.
+        "attic_insulation_m2": number("attic_insulation_m2", int),
         "existing_attic_depth_mm": number("existing_attic_depth_mm", int),
-        "sloping_ceiling_insulation_m2": number("sloping_ceiling_insulation_m2", float),
-        "flat_roof_insulation_m2": number("flat_roof_insulation_m2", float),
+        "sloping_ceiling_insulation_m2": number("sloping_ceiling_insulation_m2", int),
+        "flat_roof_insulation_m2": number("flat_roof_insulation_m2", int),
         "attic_notes": form.get("attic_notes", "").strip() or None,
     }
     for name in YES_NO_FIELDS:
@@ -290,7 +291,7 @@ def save_attic_area(form, save):
     try:
         save(**attic_fields_from_form(form))
     except ValueError:
-        return "Measurements must be numbers, for example 48.5."
+        return "Measurements must be whole numbers, for example 48."
     except db.RuleError as error:
         return str(error)
     except sqlite3.IntegrityError as error:
@@ -479,6 +480,8 @@ def friendly(error):
         return "An account with that email already exists."
     if "NOT NULL" in text:
         return "Please fill in every required field."
+    if "whole number" in text:  # migration 005's own messages are already written for users
+        return text + "."
     if "CHECK" in text:
         return "One of the values isn't allowed. Measurements can't be negative, and areas must be more than 0 m²."
     return "That couldn't be saved. Please check the form."

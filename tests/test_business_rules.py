@@ -234,8 +234,8 @@ class TestRule6AreasOnlyUnderMatchingApplicableMeasure(DatabaseTestCase):
         attic = self.make_attic_applicable(checklist)
         area = db.add_attic_area(self.surveyor, attic, db_path=self.db_path, **GOOD_ATTIC)
         db.update_attic_area(self.surveyor, area, db_path=self.db_path,
-                             **{**GOOD_ATTIC, "attic_insulation_m2": 52.0})
-        self.assertEqual(db.get_attic_area(area, db_path=self.db_path)["attic_insulation_m2"], 52.0)
+                             **{**GOOD_ATTIC, "attic_insulation_m2": 52})
+        self.assertEqual(db.get_attic_area(area, db_path=self.db_path)["attic_insulation_m2"], 52)
         self.assertTrue(db.delete_attic_area(self.surveyor, area, db_path=self.db_path))
 
 

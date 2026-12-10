@@ -16,20 +16,24 @@
 
     <div class="grid gap-4 sm:grid-cols-2">
       <div>
-        <label for="attic_insulation_m2" class="{{ ui.label }}">Attic insulation (m²)</label>
-        <input id="attic_insulation_m2" name="attic_insulation_m2" type="number" step="0.1" min="0.1" inputmode="decimal" value="{{ form.attic_insulation_m2 or '' }}" required class="{{ ui.input }}">
+        <label for="attic_insulation_m2" class="{{ ui.label }}">Area of the attic (m²)</label>
+        <input id="attic_insulation_m2" name="attic_insulation_m2" type="number" step="1" min="10" inputmode="numeric" value="{{ form.attic_insulation_m2 or '' }}" required aria-describedby="area-rule" class="{{ ui.input }}">
+        <p id="area-rule" class="{{ ui.help }}">Whole number, 10 or more.</p>
       </div>
       <div>
         <label for="existing_attic_depth_mm" class="{{ ui.label }}">Existing insulation depth (mm)</label>
-        <input id="existing_attic_depth_mm" name="existing_attic_depth_mm" type="number" step="1" min="0" inputmode="numeric" value="{{ form.existing_attic_depth_mm or '' }}" required class="{{ ui.input }}">
+        <input id="existing_attic_depth_mm" name="existing_attic_depth_mm" type="number" step="1" min="0" inputmode="numeric" value="{{ form.existing_attic_depth_mm or '' }}" required aria-describedby="depth-rule" class="{{ ui.input }}">
+        <p id="depth-rule" class="{{ ui.help }}">Whole number. 0 if there's none.</p>
       </div>
       <div>
-        <label for="sloping_ceiling_insulation_m2" class="{{ ui.label }}">Sloping ceiling insulation (m², optional)</label>
-        <input id="sloping_ceiling_insulation_m2" name="sloping_ceiling_insulation_m2" type="number" step="0.1" min="0" inputmode="decimal" value="{{ form.sloping_ceiling_insulation_m2 or '' }}" class="{{ ui.input }}">
+        <label for="sloping_ceiling_insulation_m2" class="{{ ui.label }}">Sloping ceiling area (m², optional)</label>
+        <input id="sloping_ceiling_insulation_m2" name="sloping_ceiling_insulation_m2" type="number" step="1" min="0" inputmode="numeric" value="{{ form.sloping_ceiling_insulation_m2 or '' }}" aria-describedby="sloping-rule" class="{{ ui.input }}">
+        <p id="sloping-rule" class="{{ ui.help }}">Whole number, 0 or more.</p>
       </div>
       <div>
-        <label for="flat_roof_insulation_m2" class="{{ ui.label }}">Flat roof insulation (m², optional)</label>
-        <input id="flat_roof_insulation_m2" name="flat_roof_insulation_m2" type="number" step="0.1" min="0" inputmode="decimal" value="{{ form.flat_roof_insulation_m2 or '' }}" class="{{ ui.input }}">
+        <label for="flat_roof_insulation_m2" class="{{ ui.label }}">Flat roof area (m², optional)</label>
+        <input id="flat_roof_insulation_m2" name="flat_roof_insulation_m2" type="number" step="1" min="0" inputmode="numeric" value="{{ form.flat_roof_insulation_m2 or '' }}" aria-describedby="flat-rule" class="{{ ui.input }}">
+        <p id="flat-rule" class="{{ ui.help }}">Whole number, 0 or more.</p>
       </div>
     </div>
 

@@ -45,10 +45,10 @@
     <li class="rounded-md border border-slate-300 p-3">
       <p class="font-semibold">{{ a.area_name }}</p>
       <dl class="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
-        <div><dt class="text-slate-700">Insulation</dt><dd>{{ a.attic_insulation_m2 }} m²</dd></div>
+        <div><dt class="text-slate-700">Attic area</dt><dd>{{ a.attic_insulation_m2|int }} m²</dd></div>
         <div><dt class="text-slate-700">Existing depth</dt><dd>{{ a.existing_attic_depth_mm }} mm</dd></div>
-        {% if a.sloping_ceiling_insulation_m2 %}<div><dt class="text-slate-700">Sloping ceiling</dt><dd>{{ a.sloping_ceiling_insulation_m2 }} m²</dd></div>{% endif %}
-        {% if a.flat_roof_insulation_m2 %}<div><dt class="text-slate-700">Flat roof</dt><dd>{{ a.flat_roof_insulation_m2 }} m²</dd></div>{% endif %}
+        {% if a.sloping_ceiling_insulation_m2 %}<div><dt class="text-slate-700">Sloping ceiling</dt><dd>{{ a.sloping_ceiling_insulation_m2|int }} m²</dd></div>{% endif %}
+        {% if a.flat_roof_insulation_m2 %}<div><dt class="text-slate-700">Flat roof</dt><dd>{{ a.flat_roof_insulation_m2|int }} m²</dd></div>{% endif %}
         <div><dt class="text-slate-700">Roof vents</dt><dd>{{ 'Yes' if a.roof_vents_required else 'No' }}</dd></div>
         <div><dt class="text-slate-700">Soffit vents</dt><dd>{{ 'Yes' if a.soffit_vents_required else 'No' }}</dd></div>
         <div><dt class="text-slate-700">Tiles lifted</dt><dd>{{ 'Yes' if a.tiles_to_be_lifted else 'No' }}</dd></div>

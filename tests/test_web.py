@@ -134,7 +134,7 @@ class TestAtticJourney(WebTestCase):
         self.assertEqual(db.list_attic_areas(attic), [])
 
         self.client.post(f"/measures/{attic}/attic/new", data={
-            "area_name": "Main attic", "attic_insulation_m2": "48.5", "existing_attic_depth_mm": "100",
+            "area_name": "Main attic", "attic_insulation_m2": "48", "existing_attic_depth_mm": "100",
             "roof_vents_required": "1", "soffit_vents_required": "0",
             "tiles_to_be_lifted": "0", "attic_hatch_to_be_cut": "1"})
         self.assertEqual(len(db.list_attic_areas(attic)), 1)
@@ -219,7 +219,7 @@ class TestAtticJourney(WebTestCase):
             "roof_vents_required": "1", "soffit_vents_required": "0",
             "tiles_to_be_lifted": "0", "attic_hatch_to_be_cut": "1"})
         self.assertEqual(response.status_code, 400)
-        self.assertEqual(db.get_attic_area(area)["attic_insulation_m2"], 48.5)
+        self.assertEqual(db.get_attic_area(area)["attic_insulation_m2"], 48)
 
 
 class FieldsAndLabels(HTMLParser):
@@ -322,6 +322,25 @@ class TestWeek6Redesign(WebTestCase):
         self.assertIn(b"Submit HC-0001 for review?", page)
         self.assertIn(b"Yes, submit", page)
         self.assertIn(f'action="/checklists/{checklist}/submit"'.encode(), page)
+
+    def test_attic_numbers_must_be_whole(self):
+        # Week 6 re-score: whole m² (attic area 10 or more) and whole mm.
+        self.as_surveyor()
+        attic = self.make_attic_applicable(self.start())
+        form = {"area_name": "Main attic", "attic_insulation_m2": "48", "existing_attic_depth_mm": "100",
+                "roof_vents_required": "1", "soffit_vents_required": "0",
+                "tiles_to_be_lifted": "0", "attic_hatch_to_be_cut": "1"}
+        for field, value, message in [
+                ("attic_insulation_m2", "48.5", b"whole numbers"),
+                ("attic_insulation_m2", "9", b"10 or more"),
+                ("flat_roof_insulation_m2", "2.5", b"whole numbers")]:
+            with self.subTest(field=field, value=value):
+                response = self.client.post(f"/measures/{attic}/attic/new", data={**form, field: value})
+                self.assertEqual(response.status_code, 400)
+                self.assertIn(message, response.data)
+        self.assertEqual(db.list_attic_areas(attic), [])
+        page = self.client.get(f"/measures/{attic}/attic/new").data
+        self.assertIn(b"Area of the attic", page)
 
     def test_status_is_shown_as_text(self):
         self.as_surveyor()

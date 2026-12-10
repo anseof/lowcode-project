@@ -35,7 +35,7 @@
           {% for s in stages %}<option {% if s == p.current_stage %}selected{% endif %}>{{ s }}</option>{% endfor %}
         </select>
       </div>
-      <button type="submit" class="{{ ui.secondary }}">Move</button>
+      <button type="submit" class="{{ ui.secondary }}">Change stage</button>
     </form>
     {% else %}
     <p class="mt-3"><span class="font-medium">Stage:</span> {{ p.current_stage }}</p>
