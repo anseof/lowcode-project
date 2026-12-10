@@ -10,7 +10,7 @@ import unittest
 from html.parser import HTMLParser
 
 import db
-from tests.support import GOOD_ATTIC, DatabaseTestCase
+from tests.support import GOOD_ATTIC, GOOD_CAVITY, DatabaseTestCase
 
 try:
     import flask  # noqa: F401
@@ -266,14 +266,15 @@ class TestWeek6Redesign(WebTestCase):
         self.assertTrue(again.headers["Location"].endswith(f"/checklists/{checklist}"))
 
     def test_other_measures_say_the_next_step(self):
+        # EWI has no area form yet (Phase 3), so it goes back to the checklist.
         self.as_surveyor()
         checklist = self.start()
-        cavity = self.measure_id(checklist, "Cavity Wall Insulation")
-        response = self.mark(cavity, "Applicable")
+        ewi = self.measure_id(checklist, "External Wall Insulation")
+        response = self.mark(ewi, "Applicable")
         self.assertTrue(response.headers["Location"].endswith(f"/checklists/{checklist}"))
         self.assertIn(b"Next: add at least one photo", self.client.get(response.headers["Location"]).data)
-        self.mark(cavity, "Not Applicable")
-        self.assertIn(b"Cavity Wall Insulation marked Not Applicable",
+        self.mark(ewi, "Not Applicable")
+        self.assertIn(b"External Wall Insulation marked Not Applicable",
                       self.client.get(f"/checklists/{checklist}").data)
 
     def test_photo_without_area_or_caption_refused_and_file_not_kept(self):
@@ -341,6 +342,7 @@ class TestWeek6Redesign(WebTestCase):
         self.assertEqual(db.list_attic_areas(attic), [])
         page = self.client.get(f"/measures/{attic}/attic/new").data
         self.assertIn(b"Area of the attic", page)
+        self.assertIn(b"Record each attic as its own area", page, "help line at the top")
 
     def test_status_is_shown_as_text(self):
         self.as_surveyor()
@@ -364,6 +366,11 @@ class TestWeek6Redesign(WebTestCase):
         pages["checklist"] = self.client.get(f"/checklists/{checklist}").data
         pages["add attic area"] = self.client.get(f"/measures/{attic}/attic/new").data
         pages["edit attic area"] = self.client.get(f"/attic/{area}/edit").data
+        cavity = self.measure_id(checklist, "Cavity Wall Insulation")
+        wall = db.add_cwi_area(self.surveyor, cavity, **GOOD_CAVITY)
+        pages["checklist with cavity area"] = self.client.get(f"/checklists/{checklist}").data
+        pages["add cavity wall area"] = self.client.get(f"/measures/{cavity}/cavity/new").data
+        pages["edit cavity wall area"] = self.client.get(f"/cavity/{wall}/edit").data
         return pages
 
     def test_every_field_has_a_label(self):
@@ -383,6 +390,76 @@ class TestWeek6Redesign(WebTestCase):
                 with self.subTest(page=page, landmark=landmark):
                     self.assertIn(landmark, found.tags)
 
+
+class TestCavityJourney(WebTestCase):
+    """Phase 2: the cavity wall section, through the web pages."""
+
+    FORM = {"area_name": "Front elevation", "cavity_insulation_m2": "35", "cavity_depth_mm": "0",
+            "cavity_core_vents_required": "1", "cavity_vent_covers_required": "0",
+            "cavity_mechanical_fans_required": "0"}
+
+    def test_marking_cavity_applicable_opens_the_cavity_form(self):
+        self.as_surveyor()
+        checklist = self.start()
+        cavity = self.measure_id(checklist, "Cavity Wall Insulation")
+        response = self.client.post(f"/measures/{cavity}/applicability",
+                                    data={"applicability": "Applicable"})
+        self.assertTrue(response.headers["Location"].endswith(f"/measures/{cavity}/cavity/new"))
+        page = self.client.get(response.headers["Location"]).data
+        self.assertIn(b"Next: fill in the cavity wall area", page)
+        self.assertIn("Area of cavity wall (m²)".encode(), page)
+        self.assertIn(b"Mechanical fans required?", page)
+        self.assertIn(b"Record each wall type as its own area", page, "help line at the top")
+
+    def test_add_edit_and_remove_a_cavity_area(self):
+        self.as_surveyor()
+        checklist = self.start()
+        cavity = self.make_cavity_applicable(checklist)
+        response = self.client.post(f"/measures/{cavity}/cavity/new", data=self.FORM)
+        self.assertEqual(response.status_code, 302)
+        [area] = db.list_cwi_areas(cavity)
+        self.assertEqual((area["cavity_insulation_m2"], area["cavity_depth_mm"],
+                          area["cavity_core_vents_required"]), (35, 0, 1))
+        page = self.client.get(f"/checklists/{checklist}").data
+        self.assertIn(b"Front elevation", page)
+        self.assertIn("35 m²".encode(), page)
+
+        edit = self.client.get(f"/cavity/{area['cwi_area_id']}/edit").data
+        self.assertIn(b'value="1" checked', edit, "the saved answer is ticked again")
+        self.client.post(f"/cavity/{area['cwi_area_id']}/edit",
+                         data={**self.FORM, "area_name": "Gable wall"})
+        self.assertEqual(db.get_cwi_area(area["cwi_area_id"])["area_name"], "Gable wall")
+
+        self.client.post(f"/cavity/{area['cwi_area_id']}/delete")
+        self.assertEqual(db.list_cwi_areas(cavity), [])
+
+    def test_cavity_numbers_must_be_whole_and_area_more_than_0(self):
+        self.as_surveyor()
+        cavity = self.make_cavity_applicable(self.start())
+        for field, value, message in [
+                ("cavity_insulation_m2", "35.5", b"whole numbers"),
+                ("cavity_insulation_m2", "0", b"more than 0"),
+                ("cavity_depth_mm", "-1", b"0 or more"),
+                ("cavity_core_vents_required", "", b"fill in every required field")]:
+            with self.subTest(field=field, value=value):
+                response = self.client.post(f"/measures/{cavity}/cavity/new",
+                                            data={**self.FORM, field: value})
+                self.assertEqual(response.status_code, 400)
+                self.assertIn(message, response.data)
+        self.assertEqual(db.list_cwi_areas(cavity), [])
+
+    def test_photo_area_list_offers_the_cavity_areas(self):
+        self.as_surveyor()
+        checklist = self.start()
+        cavity = self.make_cavity_applicable(checklist)
+        db.add_cwi_area(self.surveyor, cavity, **GOOD_CAVITY)
+        page = self.client.get(f"/checklists/{checklist}").data.decode()
+        self.assertIn("<option selected>Front elevation</option>", page)
+
+    def test_missing_cavity_area_is_404(self):
+        self.as_surveyor()
+        self.assertEqual(self.client.get("/cavity/999/edit").status_code, 404)
+        self.assertEqual(self.client.post("/cavity/999/delete").status_code, 404)
 
 
 if __name__ == "__main__":

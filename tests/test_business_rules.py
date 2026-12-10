@@ -10,7 +10,7 @@ Run from the top folder of the project:
 import unittest
 
 import db
-from tests.support import GOOD_ATTIC, DatabaseTestCase
+from tests.support import GOOD_ATTIC, GOOD_CAVITY, DatabaseTestCase
 
 
 class TestEircodeTidying(unittest.TestCase):
@@ -393,6 +393,117 @@ class TestRule10AreaPhotosStayLinked(DatabaseTestCase):
                              **{**GOOD_ATTIC, "area_name": "Rear extension"})
         photo = db.get_photograph(self.photo, db_path=self.db_path)
         self.assertEqual(photo["area_label"], "Rear extension")
+
+
+class TestCavityWallAreas(DatabaseTestCase):
+    """Phase 2 (Seona, 10 Dec): the cavity wall follows the attic's rules 5, 6 and 10."""
+
+    def cavity_ready(self):
+        """Cavity Applicable with one area and its photo; every other measure Not Applicable."""
+        checklist = self.start()
+        for measure in db.list_measures(checklist, db_path=self.db_path):
+            value = ("Applicable" if measure["measure"] == "Cavity Wall Insulation"
+                     else "Not Applicable")
+            db.set_applicability(self.surveyor, measure["checklist_measure_id"], value,
+                                 db_path=self.db_path)
+        cavity = self.measure_id(checklist, "Cavity Wall Insulation")
+        return checklist, cavity
+
+    # Rule 6
+    def test_cavity_area_refused_when_not_applicable(self):
+        cavity = self.measure_id(self.start(), "Cavity Wall Insulation")
+        with self.assertRaises(db.RuleError) as caught:
+            db.add_cwi_area(self.surveyor, cavity, db_path=self.db_path, **GOOD_CAVITY)
+        self.assertIn("Mark Cavity Wall Insulation as Applicable", str(caught.exception))
+
+    def test_cavity_area_refused_under_another_measure(self):
+        attic = self.make_attic_applicable(self.start())
+        with self.assertRaises(db.RuleError) as caught:
+            db.add_cwi_area(self.surveyor, attic, db_path=self.db_path, **GOOD_CAVITY)
+        self.assertIn("only be added under Cavity Wall Insulation", str(caught.exception))
+
+    def test_several_cavity_areas_added_updated_and_deleted(self):
+        cavity = self.make_cavity_applicable(self.start())
+        front = db.add_cwi_area(self.surveyor, cavity, db_path=self.db_path, **GOOD_CAVITY)
+        db.add_cwi_area(self.surveyor, cavity, db_path=self.db_path,
+                        **{**GOOD_CAVITY, "area_name": "Rear elevation"})
+        self.assertEqual(len(db.list_cwi_areas(cavity, db_path=self.db_path)), 2)
+        db.update_cwi_area(self.surveyor, front, db_path=self.db_path,
+                           **{**GOOD_CAVITY, "cavity_depth_mm": 0, "cavity_core_vents_required": 0})
+        saved = db.get_cwi_area(front, db_path=self.db_path)
+        self.assertEqual((saved["cavity_depth_mm"], saved["cavity_core_vents_required"]), (0, 0))
+        self.assertTrue(db.delete_cwi_area(self.surveyor, front, db_path=self.db_path))
+        self.assertEqual(len(db.list_cwi_areas(cavity, db_path=self.db_path)), 1)
+
+    def test_cannot_mark_not_applicable_while_cavity_areas_exist(self):
+        cavity = self.make_cavity_applicable(self.start())
+        db.add_cwi_area(self.surveyor, cavity, db_path=self.db_path, **GOOD_CAVITY)
+        with self.assertRaises(db.RuleError):
+            db.set_applicability(self.surveyor, cavity, "Not Applicable", db_path=self.db_path)
+
+    def test_long_cavity_notes_refused(self):
+        cavity = self.make_cavity_applicable(self.start())
+        with self.assertRaises(db.RuleError) as caught:
+            db.add_cwi_area(self.surveyor, cavity, db_path=self.db_path,
+                            **{**GOOD_CAVITY, "cavity_notes": "x" * 1001})
+        self.assertIn("Notes must be 1000 characters or fewer", str(caught.exception))
+
+    def test_submitted_cavity_area_cannot_be_changed(self):
+        checklist, cavity = self.cavity_ready()
+        area = db.add_cwi_area(self.surveyor, cavity, db_path=self.db_path, **GOOD_CAVITY)
+        db.add_photograph(self.surveyor, cavity, "photos/front.jpg", area_label="Front elevation",
+                          db_path=self.db_path)
+        db.submit_checklist(self.surveyor, checklist, db_path=self.db_path)
+        with self.assertRaises(db.RuleError):
+            db.update_cwi_area(self.surveyor, area, db_path=self.db_path, **GOOD_CAVITY)
+
+    # Rule 5
+    def test_submit_refused_when_applicable_cavity_has_no_area(self):
+        checklist, cavity = self.cavity_ready()
+        db.add_photograph(self.surveyor, cavity, "photos/wall.jpg", photo_caption="Front wall",
+                          db_path=self.db_path)
+        with self.assertRaises(db.RuleError) as caught:
+            db.submit_checklist(self.surveyor, checklist, db_path=self.db_path)
+        self.assertIn("Add at least one cavity wall area", str(caught.exception))
+        self.assertEqual(db.get_checklist(checklist, db_path=self.db_path)["status"], "Draft")
+
+    def test_every_cavity_area_needs_its_own_photo(self):
+        checklist, cavity = self.cavity_ready()
+        for name in ("Front elevation", "Rear elevation"):
+            db.add_cwi_area(self.surveyor, cavity, db_path=self.db_path,
+                            **{**GOOD_CAVITY, "area_name": name})
+        with self.assertRaises(db.RuleError) as caught:
+            db.submit_checklist(self.surveyor, checklist, db_path=self.db_path)
+        self.assertIn("Still to do: Front elevation, Rear elevation.", str(caught.exception))
+        db.add_photograph(self.surveyor, cavity, "photos/front.jpg", area_label="Front elevation",
+                          db_path=self.db_path)
+        with self.assertRaises(db.RuleError) as caught:
+            db.submit_checklist(self.surveyor, checklist, db_path=self.db_path)
+        self.assertIn("Still to do: Rear elevation.", str(caught.exception))
+        db.add_photograph(self.surveyor, cavity, "photos/rear.jpg", area_label="Rear elevation",
+                          db_path=self.db_path)
+        self.assertTrue(db.submit_checklist(self.surveyor, checklist, db_path=self.db_path))
+
+    # Rule 10
+    def test_cavity_area_with_photos_cannot_be_removed(self):
+        cavity = self.make_cavity_applicable(self.start())
+        area = db.add_cwi_area(self.surveyor, cavity, db_path=self.db_path, **GOOD_CAVITY)
+        photo = db.add_photograph(self.surveyor, cavity, "photos/front.jpg",
+                                  area_label="Front elevation", db_path=self.db_path)
+        with self.assertRaises(db.RuleError) as caught:
+            db.delete_cwi_area(self.surveyor, area, db_path=self.db_path)
+        self.assertIn("Delete the photos of Front elevation first", str(caught.exception))
+        db.delete_photograph(self.surveyor, photo, db_path=self.db_path)
+        self.assertTrue(db.delete_cwi_area(self.surveyor, area, db_path=self.db_path))
+
+    def test_renaming_a_cavity_area_renames_its_photos(self):
+        cavity = self.make_cavity_applicable(self.start())
+        area = db.add_cwi_area(self.surveyor, cavity, db_path=self.db_path, **GOOD_CAVITY)
+        photo = db.add_photograph(self.surveyor, cavity, "photos/front.jpg",
+                                  area_label="Front elevation", db_path=self.db_path)
+        db.update_cwi_area(self.surveyor, area, db_path=self.db_path,
+                           **{**GOOD_CAVITY, "area_name": "Gable wall"})
+        self.assertEqual(db.get_photograph(photo, db_path=self.db_path)["area_label"], "Gable wall")
 
 
 class TestDeletePhoto(DatabaseTestCase):

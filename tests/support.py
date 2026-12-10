@@ -39,6 +39,16 @@ GOOD_ATTIC = {
     "attic_hatch_to_be_cut": 1,
 }
 
+# Phase 2: one cavity wall area. Yes/No answers are 1/0, like the attic.
+GOOD_CAVITY = {
+    "area_name": "Front elevation",
+    "cavity_insulation_m2": 35,
+    "cavity_depth_mm": 50,
+    "cavity_core_vents_required": 1,
+    "cavity_vent_covers_required": 0,
+    "cavity_mechanical_fans_required": 0,
+}
+
 
 class DatabaseTestCase(unittest.TestCase):
     """Gives every test one surveyor, one project manager and one property at Pre Works."""
@@ -71,6 +81,11 @@ class DatabaseTestCase(unittest.TestCase):
         attic = self.measure_id(checklist_id)
         db.set_applicability(self.surveyor, attic, "Applicable", db_path=self.db_path)
         return attic
+
+    def make_cavity_applicable(self, checklist_id):
+        cavity = self.measure_id(checklist_id, "Cavity Wall Insulation")
+        db.set_applicability(self.surveyor, cavity, "Applicable", db_path=self.db_path)
+        return cavity
 
     def ready_to_submit(self):
         """A checklist with attic Applicable (one area, one photo) and the rest Not Applicable."""

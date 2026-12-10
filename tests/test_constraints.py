@@ -12,7 +12,7 @@ import sqlite3
 import unittest
 
 import db
-from tests.support import GOOD_ATTIC, DatabaseTestCase
+from tests.support import GOOD_ATTIC, GOOD_CAVITY, DatabaseTestCase
 
 
 class TestUniqueRules(DatabaseTestCase):
@@ -157,6 +157,40 @@ class TestCheckRules(DatabaseTestCase):
             db.update_attic_area(self.surveyor, area, db_path=self.db_path,
                                  **{**GOOD_ATTIC, "attic_insulation_m2": 9.5})
 
+    def test_cavity_numbers_are_whole_area_more_than_0_depth_can_be_0(self):
+        # Migration 006 (Seona, 10 Dec): whole m² more than 0; whole mm, 0 allowed.
+        cavity = self.make_cavity_applicable(self.start())
+        bad_values = [
+            ("cavity_insulation_m2", 0), ("cavity_insulation_m2", -5), ("cavity_insulation_m2", 35.5),
+            ("cavity_depth_mm", -1), ("cavity_depth_mm", 50.5),
+        ]
+        for field, value in bad_values:
+            with self.subTest(field=field, value=value):
+                with self.assertRaises(sqlite3.IntegrityError) as caught:
+                    db.add_cwi_area(self.surveyor, cavity, db_path=self.db_path,
+                                    **{**GOOD_CAVITY, field: value})
+                self.assertIn("whole number", str(caught.exception))
+        area = db.add_cwi_area(self.surveyor, cavity, db_path=self.db_path,
+                               **{**GOOD_CAVITY, "cavity_insulation_m2": 1, "cavity_depth_mm": 0})
+        self.assertEqual(db.get_cwi_area(area, db_path=self.db_path)["cavity_depth_mm"], 0)
+        with self.assertRaises(sqlite3.IntegrityError):
+            db.update_cwi_area(self.surveyor, area, db_path=self.db_path,
+                               **{**GOOD_CAVITY, "cavity_insulation_m2": 0})
+
+    def test_cavity_answers_are_yes_or_no(self):
+        cavity = self.make_cavity_applicable(self.start())
+        for field in ("cavity_core_vents_required", "cavity_vent_covers_required",
+                      "cavity_mechanical_fans_required"):
+            for value in (2, -1, "Yes", "N/A"):
+                with self.subTest(field=field, value=value):
+                    with self.assertRaises(sqlite3.IntegrityError) as caught:
+                        db.add_cwi_area(self.surveyor, cavity, db_path=self.db_path,
+                                        **{**GOOD_CAVITY, field: value})
+                    self.assertIn("CHECK", str(caught.exception))
+        for value in (0, 1):
+            db.add_cwi_area(self.surveyor, cavity, db_path=self.db_path,
+                            **{**GOOD_CAVITY, "cavity_core_vents_required": value})
+
     def test_archived_flag_only_zero_or_one(self):
         self.assert_check_fails("UPDATE scheme_property SET is_archived = 2")
 
@@ -193,6 +227,19 @@ class TestNotNullRules(DatabaseTestCase):
                     db.add_attic_area(self.surveyor, attic, db_path=self.db_path, **values)
                 self.assertIn("NOT NULL", str(caught.exception))
 
+    def test_missing_cavity_required_field_rejected(self):
+        cavity = self.make_cavity_applicable(self.start())
+        for field in ("area_name", "cavity_insulation_m2", "cavity_depth_mm",
+                      "cavity_core_vents_required", "cavity_vent_covers_required",
+                      "cavity_mechanical_fans_required"):
+            with self.subTest(field=field):
+                with self.assertRaises(sqlite3.IntegrityError) as caught:
+                    db.add_cwi_area(self.surveyor, cavity, db_path=self.db_path,
+                                    **{**GOOD_CAVITY, field: None})
+                self.assertIn("NOT NULL", str(caught.exception))
+        # Notes are optional.
+        db.add_cwi_area(self.surveyor, cavity, db_path=self.db_path, **GOOD_CAVITY)
+
     def test_optional_attic_fields_can_be_left_empty(self):
         checklist = self.start()
         attic = self.make_attic_applicable(checklist)
@@ -223,6 +270,14 @@ class TestForeignKeys(DatabaseTestCase):
             conn.execute("INSERT INTO attic_insulation_area (checklist_measure_id, area_name, attic_insulation_m2, "
                          "existing_attic_depth_mm, roof_vents_required, soffit_vents_required, "
                          "tiles_to_be_lifted, attic_hatch_to_be_cut) VALUES (999, 'X', 10, 0, 0, 0, 0, 0)")
+
+    def test_cavity_area_for_missing_measure_rejected(self):
+        with closing_conn(self) as conn, self.assertRaises(sqlite3.IntegrityError) as caught:
+            conn.execute(
+                "INSERT INTO cwi_area (checklist_measure_id, area_name, cavity_insulation_m2, "
+                "cavity_depth_mm, cavity_core_vents_required, cavity_vent_covers_required, "
+                "cavity_mechanical_fans_required) VALUES (999, 'Front elevation', 35, 50, 1, 0, 0)")
+        self.assertIn("FOREIGN KEY", str(caught.exception))
 
     def test_photo_for_missing_measure_rejected(self):
         with closing_conn(self) as conn, self.assertRaises(sqlite3.IntegrityError):
@@ -286,6 +341,9 @@ class TestNotFound(DatabaseTestCase):
         self.assertFalse(db.submit_checklist(self.surveyor, 999, db_path=self.db_path))
         self.assertFalse(db.approve_checklist(self.pm, 999, db_path=self.db_path))
         self.assertFalse(db.delete_attic_area(self.surveyor, 999, db_path=self.db_path))
+        self.assertIsNone(db.get_cwi_area(999, db_path=self.db_path))
+        self.assertFalse(db.update_cwi_area(self.surveyor, 999, db_path=self.db_path, **GOOD_CAVITY))
+        self.assertFalse(db.delete_cwi_area(self.surveyor, 999, db_path=self.db_path))
 
 
 # One fixed UPDATE per limited column (schema/004_length_limits.sql).
@@ -298,6 +356,7 @@ UPDATE_SQL = {
     "review_comments": "UPDATE house_checklist SET review_comments = ?",
     "area_name": "UPDATE attic_insulation_area SET area_name = ?",
     "attic_notes": "UPDATE attic_insulation_area SET attic_notes = ?",
+    "cavity_notes": "UPDATE cwi_area SET cavity_notes = ?",
     "area_label": "UPDATE photograph SET area_label = ?",
     "photo_caption": "UPDATE photograph SET photo_caption = ?",
 }
@@ -314,6 +373,14 @@ class TestLengthLimitsInDatabase(DatabaseTestCase):
         attic = self.make_attic_applicable(checklist)
         db.add_attic_area(self.surveyor, attic, db_path=self.db_path, **GOOD_ATTIC)
         db.add_photograph(self.surveyor, attic, "photos/HC-0001/1/attic-1.jpg", photo_caption="Test photo", db_path=self.db_path)
+        cavity = self.make_cavity_applicable(checklist)
+        db.add_cwi_area(self.surveyor, cavity, db_path=self.db_path, **GOOD_CAVITY)
+
+    def test_cavity_area_name_limit_in_database(self):
+        # area_name is in UPDATE_SQL once (attic), so the cavity table gets its own check.
+        with closing_conn(self) as conn, self.assertRaises(sqlite3.IntegrityError) as caught:
+            conn.execute("UPDATE cwi_area SET area_name = ?", ("x" * 101,))
+        self.assertIn("Area name must be 100 characters or fewer", str(caught.exception))
 
     def test_every_limit_in_db_py_is_also_in_the_database(self):
         self.assertEqual(set(UPDATE_SQL), set(db.MAX_LENGTH))

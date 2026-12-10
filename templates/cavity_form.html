@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}Cavity wall area{% endblock %}
+{% block content %}
+<p class="mb-4"><a class="{{ ui.link }}" href="{{ url_for('show_checklist', checklist_id=measure.checklist_id) }}">← Back to the checklist</a></p>
+<section class="{{ ui.card }}">
+  <p class="text-sm font-medium text-slate-700">{{ checklist.property_reference }} · {{ checklist.inspection_type }} checklist</p>
+  <p class="text-sm text-slate-700">{{ checklist.address }}</p>
+  <h1 class="{{ ui.h2 }} mt-2">{{ 'Edit' if area else 'Add' }} cavity wall area</h1>
+  <p class="{{ ui.help }}">{{ ui.area_help["Cavity Wall Insulation"] }}</p>
+
+  <form method="post" class="mt-6 space-y-5">
+    <div>
+      <label for="area_name" class="{{ ui.label }}">Area name</label>
+      <input id="area_name" name="area_name" maxlength="100" value="{{ form.area_name or '' }}" placeholder="Front elevation" required class="{{ ui.input }}">
+    </div>
+
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <label for="cavity_insulation_m2" class="{{ ui.label }}">Area of cavity wall (m²)</label>
+        <input id="cavity_insulation_m2" name="cavity_insulation_m2" type="number" step="1" min="1" inputmode="numeric" value="{{ form.cavity_insulation_m2 or '' }}" required aria-describedby="area-rule" class="{{ ui.input }}">
+        <p id="area-rule" class="{{ ui.help }}">Whole number, more than 0.</p>
+      </div>
+      <div>
+        <label for="cavity_depth_mm" class="{{ ui.label }}">Cavity depth (mm)</label>
+        <input id="cavity_depth_mm" name="cavity_depth_mm" type="number" step="1" min="0" inputmode="numeric" value="{{ form.cavity_depth_mm or '' }}" required aria-describedby="depth-rule" class="{{ ui.input }}">
+        <p id="depth-rule" class="{{ ui.help }}">Whole number, 0 or more.</p>
+      </div>
+    </div>
+
+    <div class="grid gap-4 sm:grid-cols-2">
+      {% for name, text in [('cavity_core_vents_required', 'Core vents required?'), ('cavity_vent_covers_required', 'Vent covers required?'), ('cavity_mechanical_fans_required', 'Mechanical fans required?')] %}
+      <fieldset>
+        <legend class="{{ ui.label }}">{{ text }}</legend>
+        <div class="mt-1 flex gap-3">
+          <label class="flex flex-1 cursor-pointer items-center gap-2 rounded-md border border-slate-500 bg-white px-4 py-2 has-[:checked]:border-2 has-[:checked]:border-slate-900 has-[:checked]:font-semibold">
+            <input type="radio" name="{{ name }}" value="1" {% if form[name] == '1' %}checked{% endif %} required class="size-5 {{ ui.focus }}"> Yes</label>
+          <label class="flex flex-1 cursor-pointer items-center gap-2 rounded-md border border-slate-500 bg-white px-4 py-2 has-[:checked]:border-2 has-[:checked]:border-slate-900 has-[:checked]:font-semibold">
+            <input type="radio" name="{{ name }}" value="0" {% if form[name] == '0' %}checked{% endif %} class="size-5 {{ ui.focus }}"> No</label>
+        </div>
+      </fieldset>
+      {% endfor %}
+    </div>
+
+    <div>
+      <label for="cavity_notes" class="{{ ui.label }}">Notes (optional)</label>
+      <textarea id="cavity_notes" name="cavity_notes" maxlength="1000" rows="3" class="{{ ui.input }}">{{ form.cavity_notes or '' }}</textarea>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-4 pt-2">
+      <button type="submit" class="{{ ui.primary }}">Save cavity wall area</button>
+      <a class="{{ ui.link }}" href="{{ url_for('show_checklist', checklist_id=measure.checklist_id) }}">Cancel</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

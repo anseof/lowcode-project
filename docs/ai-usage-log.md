@@ -305,6 +305,30 @@ This log is a graded part of CA2. It feeds the AI Fluency declaration (Delegatio
 
 ---
 
+### Entry 14: Add the Cavity Wall Insulation section (Phase 2)
+
+- **Date:** 2026-12-10
+- **Tool:** Claude (Opus 5.5)
+- **Task (why I used AI here):** building the cavity section the same way as the attic (database migration, forms, rules, tests). I gave it the questions from the paper survey form and decided the rules first.
+- **Prompt (verbatim):**
+
+  ```text
+  Add the Cavity Wall Insulation section to the checklist, built the same way as the attic section, on branch feature/cavity. Each cavity area has: area name, "Area of cavity wall (m²)", cavity depth (mm), and three questions with Yes / No / N/A answers: core vents required, vent covers required, mechanical fans required, plus notes. Area and depth are whole numbers. Area must be more than 0, depth can be 0. Use a migration for the database rules. Same rules as attic: an Applicable cavity measure needs at least one area before submit, every area needs its own photo, and an area with photos can't be removed. Add help text and rule hints like the attic form, update data-model.md, and add tests.
+
+  I mean did attic only have yes or no or did it also have n/a? if only yes or no then we should do the same for cavity
+
+  Add a short help line at the top of the cavity wall area form and the attic area form explaining why the surveyor fills in an area: a house might have only one wall or attic type, but it can have more than one, especially with extensions, so each part is recorded as its own area with its own photo. Show me the wording before you save it.
+  ```
+
+- **What it produced:** migration 006 (new `cwi_area` table), cavity functions in `db.py`, cavity pages in `app.py`, new `templates/cavity_form.html`, cavity areas on the checklist page, a help line at the top of the attic and cavity forms, `data-model.md` updated, 20 new tests (161 in total).
+- **Decision:** Modified
+- **Why:** I changed the Yes / No / N/A answers to Yes / No to match the attic, and asked for a help line explaining why areas are recorded.
+- **What I checked:** ran migration 006 on my app.db; ran the tests on my computer (161 OK); tried the cavity form in the app; checked the help text contrast (10.34).
+- **Decisions the AI made that I did not specify:** the example area name "Front elevation"; the rule hints "Whole number, more than 0." and "Whole number, 0 or more."; marking cavity Applicable opens its form straight away, like attic; the database rules are CHECKs in the new table plus triggers for readable messages.
+- **Commit:** (filled in after the commit)
+
+---
+
 ## Template for new entries
 
 Copy the block below for each entry.

@@ -47,6 +47,9 @@ app.config["PHOTO_FOLDER"] = os.environ.get(
 PHOTO_TYPES = {"jpg", "jpeg", "png"}
 YES_NO_FIELDS = ("roof_vents_required", "soffit_vents_required",
                  "tiles_to_be_lifted", "attic_hatch_to_be_cut")
+# Yes / No like the attic (Seona, 10 Dec): 1 is Yes, 0 is No.
+CAVITY_YES_NO_FIELDS = ("cavity_core_vents_required", "cavity_vent_covers_required",
+                        "cavity_mechanical_fans_required")
 
 
 # ---------------------------------------------------------------- login
@@ -186,7 +189,12 @@ def show_checklist(checklist_id):
     for measure in measures:
         mid = measure["checklist_measure_id"]
         measure["photos"] = db.list_photographs(mid)
-        measure["areas"] = db.list_attic_areas(mid) if measure["measure"] == "Attic Insulation" else []
+        if measure["measure"] == "Attic Insulation":
+            measure["areas"] = db.list_attic_areas(mid)
+        elif measure["measure"] == "Cavity Wall Insulation":
+            measure["areas"] = db.list_cwi_areas(mid)
+        else:
+            measure["areas"] = []
     can_edit = (g.user["user_id"] == checklist["surveyor_id"]
                 and checklist["status"] in db.EDITABLE)
     can_review = (g.user["role"] == db.PROJECT_MANAGER and checklist["status"] == "Submitted")
@@ -223,6 +231,11 @@ def set_applicability(measure_id):
     if name == "Attic Insulation" and not db.list_attic_areas(measure_id):
         flash("Attic Insulation marked Applicable. Next: fill in the attic area.", "success")
         return redirect(url_for("new_attic_area", measure_id=measure_id))
+    # Same for the cavity wall: open its form so the first wall area is filled in straight away.
+    if name == "Cavity Wall Insulation" and not db.list_cwi_areas(measure_id):
+        flash("Cavity Wall Insulation marked Applicable. Next: fill in the cavity wall area.",
+              "success")
+        return redirect(url_for("new_cwi_area", measure_id=measure_id))
     flash(f"{name} marked Applicable. Next: add at least one photo.", "success")
     return back
 
@@ -357,6 +370,98 @@ def delete_attic_area(area_id):
     return redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
 
 
+# ---------------------------------------------------------------- cavity wall areas (Phase 2)
+
+def cwi_fields_from_form(form):
+    """Turn the cavity form into db values. Raises ValueError if a number isn't a number."""
+    def number(name):
+        text = form.get(name, "").strip()
+        return int(text) if text else None
+
+    fields = {
+        "area_name": form.get("area_name", "").strip() or None,
+        # Whole numbers only (migration 006).
+        "cavity_insulation_m2": number("cavity_insulation_m2"),
+        "cavity_depth_mm": number("cavity_depth_mm"),
+        "cavity_notes": form.get("cavity_notes", "").strip() or None,
+    }
+    for name in CAVITY_YES_NO_FIELDS:
+        value = form.get(name)
+        fields[name] = int(value) if value in ("0", "1") else None
+    return fields
+
+
+def save_cwi_area(form, save):
+    """Shared by add and edit. Returns an error message, or None if it saved."""
+    try:
+        save(**cwi_fields_from_form(form))
+    except ValueError:
+        return "Measurements must be whole numbers, for example 35."
+    except db.RuleError as error:
+        return str(error)
+    except sqlite3.IntegrityError as error:
+        return friendly(error)
+    return None
+
+
+@app.route("/measures/<int:measure_id>/cavity/new", methods=["GET", "POST"])
+@role_required(db.SURVEYOR)
+def new_cwi_area(measure_id):
+    measure = measure_or_404(measure_id)
+    checklist = db.get_checklist(measure["checklist_id"])  # names the house at the top of the form
+    if request.method == "POST":
+        error = save_cwi_area(
+            request.form,
+            lambda **fields: db.add_cwi_area(g.user["user_id"], measure_id, **fields))
+        if error is None:
+            flash("Cavity wall area added. Next: add a photo of that wall, "
+                  "or add another wall area.", "success")
+            return redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
+        flash(error, "error")
+        return render_template("cavity_form.html", form=request.form, measure=measure, area=None,
+                               checklist=checklist), 400
+    return render_template("cavity_form.html", form=request.form, measure=measure, area=None,
+                           checklist=checklist)
+
+
+@app.route("/cavity/<int:area_id>/edit", methods=["GET", "POST"])
+@role_required(db.SURVEYOR)
+def edit_cwi_area(area_id):
+    area = db.get_cwi_area(area_id)
+    if area is None:
+        abort(404)
+    measure = db.get_measure_by_id(area["checklist_measure_id"])
+    checklist = db.get_checklist(measure["checklist_id"])
+    if request.method == "POST":
+        error = save_cwi_area(
+            request.form,
+            lambda **fields: db.update_cwi_area(g.user["user_id"], area_id, **fields))
+        if error is None:
+            flash("Cavity wall area saved.", "success")
+            return redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
+        flash(error, "error")
+        return render_template("cavity_form.html", form=request.form, measure=measure, area=area,
+                               checklist=checklist), 400
+    form = {k: ("" if v is None else str(v)) for k, v in area.items()}
+    return render_template("cavity_form.html", form=form, measure=measure, area=area,
+                           checklist=checklist)
+
+
+@app.post("/cavity/<int:area_id>/delete")
+@role_required(db.SURVEYOR)
+def delete_cwi_area(area_id):
+    area = db.get_cwi_area(area_id)
+    if area is None:
+        abort(404)
+    measure = db.get_measure_by_id(area["checklist_measure_id"])
+    try:
+        db.delete_cwi_area(g.user["user_id"], area_id)
+        flash("Cavity wall area removed.", "success")
+    except db.RuleError as error:
+        flash(str(error), "error")
+    return redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
+
+
 # ---------------------------------------------------------------- photos
 
 @app.post("/measures/<int:measure_id>/photos")
@@ -480,7 +585,7 @@ def friendly(error):
         return "An account with that email already exists."
     if "NOT NULL" in text:
         return "Please fill in every required field."
-    if "whole number" in text:  # migration 005's own messages are already written for users
+    if "whole number" in text:  # migrations 005 and 006 write these messages for users
         return text + "."
     if "CHECK" in text:
         return "One of the values isn't allowed. Measurements can't be negative, and areas must be more than 0 m²."
