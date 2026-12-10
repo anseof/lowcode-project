@@ -301,7 +301,7 @@ This log is a graded part of CA2. It feeds the AI Fluency declaration (Delegatio
 - **Why:** I asked for most of these myself after testing. I turned down two of the AI's suggestions: the PM marking which measures are planned (the surveyor keeps deciding), and help text on measuring depth (surveyors already know).
 - **What I checked:** keyboard, contrast, landmarks, labels and 200% zoom on the new design; tried each change in the app (removing an area with a photo, submitting with an area missing its photo, a 9 and a 48.5 in the attic area, the red border); ran the tests; re-scored all ten heuristics myself.
 - **Decisions the AI made that I did not specify:** renaming an area also renames its photos' labels; the submit message names every area missing a photo at once; the submit check is a fold-out panel, not a pop-up; the whole-number rules are database triggers as well as form rules; the rule text sits under each number box; the "got worse" point about the CDN needing internet in section 6 (I agreed with it).
-- **Commit:** [add after committing]
+- **Commit:** 96a9277 "Week 6 re-score (44/50) and AI log Entry 13" (the changes themselves: 6b92797, eea902b, 6861494, 240cbde, f907703, c3cffdb)
 
 ---
 
