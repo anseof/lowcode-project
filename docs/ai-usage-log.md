@@ -377,7 +377,33 @@ This log is a graded part of CA2. It feeds the AI Fluency declaration (Delegatio
 - **Why:** it matched what I agreed: the same questions, number rule and submit rules as the other walls.
 - **What I checked:** ran migration 008 on my app.db; ran the tests on my computer (205 OK); tried the internal wall form in the app; tried to submit without a photo of the area and it was refused, naming the area.
 - **Decisions the AI made that I did not specify:** removed the "Area details for this measure come in a later version" message from the checklist page, since all four measures now have forms; changed one older test that relied on internal wall having no form; the database rules are CHECKs in the new table plus triggers for readable messages.
-- **Commit:** [fill in after commit]
+- **Commit:** b79eaef "Add Internal Wall Insulation section and AI log Entry 16"
+
+---
+
+### Entry 17: Review the interface and visual design (Week 8)
+
+- **Date:** 2026-12-11
+- **Tool:** OpenAI ChatGPT (GPT-6.2)
+- **Task (why I used AI here):** a review of the House Checklist app's user interface, visual design and mobile usability, with recommendations in a Markdown file. I gave it my navy and teal brand colours, then a ZIP of the templates, app.py, db.py and requirements.txt (Claude built the ZIP from my repo; it left out the database, photos and credentials).
+- **Prompt (verbatim):**
+
+  ```text
+  Thinking about my college app - how could I make it more visually appealing?
+
+  Here are our brand colours. I want to use these
+
+  It’s probably best if I give you some files – what specifically do you need
+
+  Here's the ZIP with app.py, db.py, requirements.txt and all 11 templates, folder layout kept. There's no static/ folder because Tailwind loads from a CDN link in base.html and the app has no images or icons. No credentials are in the files. Please review based on the above and make some suggestions. Don't do anything but create a md file with your suggestions
+  ```
+
+- **What it produced:** docs/week08-ui-review-chatgpt.md: a colour palette built on navy #0F276B and teal #0FAC8D, advice for each screen, readiness states that follow the submit rules, a six-phase plan and checks to run before merging. No app files were changed.
+- **Decision:** Accepted
+- **Why:** it keeps the routes, field names, rules and workflow as they are, and phase 5 covers my parked "what's left to do" idea.
+- **What I checked:** asked Claude (Opus 5.5) to check it against my code. The submit rules it describes match db.submit_checklist, and its contrast figures are right (teal on white 2.87:1 fails, navy on white 13.8:1), so buttons stay navy and teal is only for accents.
+- **Decisions the AI made that I did not specify:** extra colours beyond my two brand colours (pale navy, pale teal, page background, text greys); the order of the six phases; suggesting a feature/ui-redesign branch.
+- **Commit:** [after commit]
 
 ---
 
