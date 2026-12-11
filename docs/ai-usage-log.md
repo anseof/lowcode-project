@@ -352,6 +352,31 @@ This log is a graded part of CA2. It feeds the AI Fluency declaration (Delegatio
 - **Why:** I asked for "e.g." on the example names and for the area labels to make clear they mean only the area named above.
 - **What I checked:** ran migration 007 on my app.db; ran the tests on my computer (185 OK); tried the external wall form in the app; checked the new labels and "e.g." text on 11 Dec.
 - **Decisions the AI made that I did not specify:** if Other is changed to another finish, the Other description is thrown away; the finish is a set of radio buttons; the example area name "Front elevation"; the database rules are CHECKs in the new table plus triggers for readable messages.
+- **Commit:** af12ba3 "Add External Wall Insulation section and AI log Entry 15"
+
+---
+
+### Entry 16: Add the Internal Wall Insulation section (Phase 3)
+
+- **Date:** 2026-12-11
+- **Tool:** Claude (Opus 5.5)
+- **Task (why I used AI here):** building the internal wall section the same way as the external wall (database migration, form, rules, tests). I agreed the questions, the number rule and the submit rules first.
+- **Prompt (verbatim):**
+
+  ```text
+  Build the Internal Wall Insulation section the same way as the external wall section.
+  Each internal wall area has: area name (e.g. Back bedroom), "Area of this internal wall (m²)", core vents required, vent covers required and mechanical fans required (each Yes/No stored as 1/0), and optional notes.
+  Area is a whole number, more than 0, in a new migration 008 with readable messages like 007.
+  Same three rules as attic, cavity and external wall: Applicable internal needs at least one area to submit, every area needs its own photo, and an area with photos can't be removed.
+  Use the cavity help line at the top of the form and the "Only the wall named above" hint under the area.
+  Update the checklist page, docs/data-model.md and add tests.
+  ```
+
+- **What it produced:** migration 008 (new `internal_area` table), internal wall functions in `db.py`, internal wall pages in `app.py`, new `templates/internal_form.html`, internal wall areas on the checklist page, `data-model.md` updated, 20 new tests (205 in total).
+- **Decision:** Accepted
+- **Why:** it matched what I agreed: the same questions, number rule and submit rules as the other walls.
+- **What I checked:** ran migration 008 on my app.db; ran the tests on my computer (205 OK); tried the internal wall form in the app; tried to submit without a photo of the area and it was refused, naming the area.
+- **Decisions the AI made that I did not specify:** removed the "Area details for this measure come in a later version" message from the checklist page, since all four measures now have forms; changed one older test that relied on internal wall having no form; the database rules are CHECKs in the new table plus triggers for readable messages.
 - **Commit:** [fill in after commit]
 
 ---

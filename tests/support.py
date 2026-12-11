@@ -57,6 +57,15 @@ GOOD_EWI = {
     "external_core_vents_required": 1,
 }
 
+# Phase 3: one internal wall area. Yes/No answers are 1/0, like the cavity.
+GOOD_INTERNAL = {
+    "area_name": "Back bedroom",
+    "internal_insulation_m2": 20,
+    "internal_core_vents_required": 1,
+    "internal_vent_covers_required": 0,
+    "internal_mechanical_fans_required": 1,
+}
+
 
 class DatabaseTestCase(unittest.TestCase):
     """Gives every test one surveyor, one project manager and one property at Pre Works."""
@@ -99,6 +108,11 @@ class DatabaseTestCase(unittest.TestCase):
         ewi = self.measure_id(checklist_id, "External Wall Insulation")
         db.set_applicability(self.surveyor, ewi, "Applicable", db_path=self.db_path)
         return ewi
+
+    def make_internal_applicable(self, checklist_id):
+        internal = self.measure_id(checklist_id, "Internal Wall Insulation")
+        db.set_applicability(self.surveyor, internal, "Applicable", db_path=self.db_path)
+        return internal
 
     def ready_to_submit(self):
         """A checklist with attic Applicable (one area, one photo) and the rest Not Applicable."""

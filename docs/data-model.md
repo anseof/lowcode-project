@@ -115,7 +115,7 @@ Table-level rule: UNIQUE (checklist_id, measure). All four rows are created auto
 | photo_caption | TEXT | no | Area or caption is required (rule 9) | Existing insulation depth |
 | uploaded_at | TEXT | yes | NOT NULL, ISO timestamp set automatically | 2026-11-11T10:42:00Z |
 
-Photos link to the measure, not to a single area. A photo names its area through `area_label`. Since Week 6, every attic area needs at least one photo labelled with its name before submit (rule 5). Cavity wall and external wall areas follow the same rule.
+Photos link to the measure, not to a single area. A photo names its area through `area_label`. Since Week 6, every attic area needs at least one photo labelled with its name before submit (rule 5). Cavity wall, external wall and internal wall areas follow the same rule.
 
 ### CWI Area (Phase 2, same pattern as attic; table `cwi_area`, migration 006)
 
@@ -148,9 +148,20 @@ The three questions are Yes or No, stored as 1 or 0 like the attic's (the paper 
 
 Core vents is Yes or No, stored as 1 or 0 like the attic and cavity. This is a new table, separate from `ewi_approval` (migration 002, the CA1 webhook), which is unchanged.
 
-### Internal Insulation Area (Phase 3)
+### Internal Insulation Area (Phase 3, same pattern as cavity; table `internal_area`, migration 008)
 
-`internal_area_id` PK · `checklist_measure_id` FK NOT NULL · `area_name` NOT NULL · `internal_insulation_m2` REAL NOT NULL > 0 · `internal_core_vents_required`, `internal_vent_covers_required`, `internal_mechanical_fans_required` INTEGER NOT NULL 0/1 · `internal_insulation_notes` TEXT
+| Field | Type | Required? | Rules (constraints) | Example |
+|---|---|---|---|---|
+| internal_area_id | INTEGER | yes | PRIMARY KEY | 1 |
+| checklist_measure_id | INTEGER | yes | NOT NULL, FOREIGN KEY to Checklist Measure (RESTRICT) | 4 |
+| area_name | TEXT | yes | NOT NULL, 100 characters or fewer | Back bedroom |
+| internal_insulation_m2 | INTEGER | yes | NOT NULL, whole number, more than 0. Shown as "Area of this internal wall (m²)" | 20 |
+| internal_core_vents_required | INTEGER | yes | NOT NULL, CHECK 0 or 1 (No/Yes) | 1 |
+| internal_vent_covers_required | INTEGER | yes | NOT NULL, CHECK 0 or 1 | 0 |
+| internal_mechanical_fans_required | INTEGER | yes | NOT NULL, CHECK 0 or 1 | 1 |
+| internal_insulation_notes | TEXT | no | 1000 characters or fewer | Damp patch by window |
+
+The three questions are Yes or No, stored as 1 or 0 like the cavity's. The area was planned as REAL; it's a whole number like the other walls (my decision, 11 Dec).
 
 ## Business rules (enforced in the app, each with a test)
 
@@ -158,12 +169,12 @@ Core vents is Yes or No, stored as 1 or 0 like the attic and cavity. This is a n
 2. Only a Project Manager can add a property or move its stage on.
 3. Only a Surveyor can start, edit and submit a checklist, and only while it is Draft or Returned.
 4. A checklist can be saved as Draft with sections incomplete.
-5. **Submit** (Draft or Returned to Submitted) is refused unless every measure is marked Applicable or Not Applicable, every Applicable measure has at least one photograph, an Applicable Attic Insulation, Cavity Wall Insulation or External Wall Insulation has at least one area, and every attic, cavity wall and external wall area has at least one photo labelled with its name (the attic checks were added during Week 6, cavity and external wall on 10 Dec; internal gets the same checks when its area table is built). While a checklist is Draft or Returned, the surveyor can delete a wrong photo.
-6. Areas can only be added under a measure that is Applicable, and only of the matching type (attic areas under Attic Insulation, cavity wall areas under Cavity Wall Insulation, external wall areas under External Wall Insulation).
+5. **Submit** (Draft or Returned to Submitted) is refused unless every measure is marked Applicable or Not Applicable, every Applicable measure has at least one photograph, an Applicable Attic Insulation, Cavity Wall Insulation, External Wall Insulation or Internal Wall Insulation has at least one area, and every attic, cavity wall, external wall and internal wall area has at least one photo labelled with its name (the attic checks were added during Week 6, cavity and external wall on 10 Dec, internal wall on 11 Dec). While a checklist is Draft or Returned, the surveyor can delete a wrong photo.
+6. Areas can only be added under a measure that is Applicable, and only of the matching type (attic areas under Attic Insulation, cavity wall areas under Cavity Wall Insulation, external wall areas under External Wall Insulation, internal wall areas under Internal Wall Insulation).
 7. Only a Project Manager can **Approve** or **Return** a Submitted checklist. Returning needs a comment. A Returned checklist goes back to the surveyor to fix and resubmit, not a new checklist.
 8. An Approved checklist cannot be edited.
 9. Every photo needs an Area or a Caption (or both), so it says what it shows. A photo with both blank is refused (added in the Week 6 redesign).
-10. An attic, cavity wall or external wall area can't be removed while any photo is labelled with its name: delete those photos first. Renaming an area renames the label on its photos too (added after testing the Week 6 redesign).
+10. An attic, cavity wall, external wall or internal wall area can't be removed while any photo is labelled with its name: delete those photos first. Renaming an area renames the label on its photos too (added after testing the Week 6 redesign).
 
 ## Relationships
 
@@ -279,6 +290,12 @@ erDiagram
     INTERNAL_INSULATION_AREA {
         int internal_area_id PK
         int checklist_measure_id FK
+        text area_name
+        int internal_insulation_m2
+        int internal_core_vents_required
+        int internal_vent_covers_required
+        int internal_mechanical_fans_required
+        text internal_insulation_notes
     }
 ```
 
@@ -326,6 +343,7 @@ Page 2 of the ERD ("wider scope"): General Checklist, Heat Pump, Rooms, Radiator
 | 2026-12-09 | An area can't be removed while photos are labelled with it, and renaming an area updates its photos' labels (rule 10) | Testing the Week 6 redesign: I removed an extension and its photo stayed, labelled with an area that no longer existed |
 | 2026-12-10 | Area labels on the attic, cavity and external wall forms now say "this" ("Area of this attic (m²)" and so on), with "Only the attic/wall named above" in the hint, and the example area names start with "e.g." | Trying the external wall form: the label could be read as the whole house's wall or attic, and the grey example looked like a value already filled in |
 | 2026-12-10 | Added the External Wall Insulation section (migration 007): area name, "Area of external wall (m²)" (whole number, more than 0), existing wall finish (Pebbledash, Render, Brick, Stone or Other, with a description for Other), core vents as Yes or No, and notes. Same rules as attic and cavity: at least one area when Applicable, a photo of each area, no removing an area with photos | Phase 3 of the build order. The questions come from the paper survey form, as planned in this file |
+| 2026-12-11 | Added the Internal Wall Insulation section (migration 008): area name, "Area of this internal wall (m²)" (whole number, more than 0), core vents / vent covers / mechanical fans as Yes or No, and notes. Same rules as attic, cavity and external wall: at least one area when Applicable, a photo of each area, no removing an area with photos | Phase 3 of the build order, which finishes all four measures. The questions come from the paper survey form, as planned in this file |
 | 2026-12-10 | Added the Cavity Wall Insulation section (migration 006): area name, "Area of cavity wall (m²)" (whole number, more than 0), cavity depth (whole mm, 0 allowed), core vents / vent covers / mechanical fans as Yes or No, and notes. Same rules as attic: at least one area when Applicable, a photo of each area, no removing an area with photos | Phase 2 of the build order. The questions come from the paper survey form. The paper also has N/A on the Yes/No questions, but I kept Yes/No to match the attic |
 | 2026-12-09 | Every photo needs an Area or a Caption (rule 9) | My Week 6 review: with both left blank, a photo has nothing under it to say what it shows |
 

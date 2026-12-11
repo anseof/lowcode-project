@@ -10,7 +10,7 @@ Run from the top folder of the project:
 import unittest
 
 import db
-from tests.support import GOOD_ATTIC, GOOD_CAVITY, GOOD_EWI, DatabaseTestCase
+from tests.support import GOOD_ATTIC, GOOD_CAVITY, GOOD_EWI, GOOD_INTERNAL, DatabaseTestCase
 
 
 class TestEircodeTidying(unittest.TestCase):
@@ -649,6 +649,122 @@ class TestExternalWallAreas(DatabaseTestCase):
         db.update_ewi_area(self.surveyor, area, db_path=self.db_path,
                            **{**GOOD_EWI, "area_name": "Gable wall"})
         self.assertEqual(db.get_photograph(photo, db_path=self.db_path)["area_label"], "Gable wall")
+
+
+class TestInternalWallAreas(DatabaseTestCase):
+    """Phase 3 (Seona, 11 Dec): the internal wall follows the attic, cavity and external wall
+    rules 5, 6 and 10."""
+
+    def internal_ready(self):
+        """Internal Applicable; every other measure Not Applicable."""
+        checklist = self.start()
+        for measure in db.list_measures(checklist, db_path=self.db_path):
+            value = ("Applicable" if measure["measure"] == "Internal Wall Insulation"
+                     else "Not Applicable")
+            db.set_applicability(self.surveyor, measure["checklist_measure_id"], value,
+                                 db_path=self.db_path)
+        return checklist, self.measure_id(checklist, "Internal Wall Insulation")
+
+    # Rule 6
+    def test_internal_area_refused_when_not_applicable(self):
+        internal = self.measure_id(self.start(), "Internal Wall Insulation")
+        with self.assertRaises(db.RuleError) as caught:
+            db.add_internal_area(self.surveyor, internal, db_path=self.db_path, **GOOD_INTERNAL)
+        self.assertIn("Mark Internal Wall Insulation as Applicable", str(caught.exception))
+
+    def test_internal_area_refused_under_another_measure(self):
+        ewi = self.make_ewi_applicable(self.start())
+        with self.assertRaises(db.RuleError) as caught:
+            db.add_internal_area(self.surveyor, ewi, db_path=self.db_path, **GOOD_INTERNAL)
+        self.assertIn("only be added under Internal Wall Insulation", str(caught.exception))
+
+    def test_several_internal_areas_added_updated_and_deleted(self):
+        internal = self.make_internal_applicable(self.start())
+        bedroom = db.add_internal_area(self.surveyor, internal, db_path=self.db_path,
+                                       **GOOD_INTERNAL)
+        db.add_internal_area(self.surveyor, internal, db_path=self.db_path,
+                             **{**GOOD_INTERNAL, "area_name": "Kitchen"})
+        self.assertEqual(len(db.list_internal_areas(internal, db_path=self.db_path)), 2)
+        db.update_internal_area(self.surveyor, bedroom, db_path=self.db_path,
+                                **{**GOOD_INTERNAL, "internal_insulation_m2": 24,
+                                   "internal_vent_covers_required": 1})
+        saved = db.get_internal_area(bedroom, db_path=self.db_path)
+        self.assertEqual((saved["internal_insulation_m2"], saved["internal_vent_covers_required"]),
+                         (24, 1))
+        self.assertTrue(db.delete_internal_area(self.surveyor, bedroom, db_path=self.db_path))
+        self.assertEqual(len(db.list_internal_areas(internal, db_path=self.db_path)), 1)
+
+    def test_cannot_mark_not_applicable_while_internal_areas_exist(self):
+        internal = self.make_internal_applicable(self.start())
+        db.add_internal_area(self.surveyor, internal, db_path=self.db_path, **GOOD_INTERNAL)
+        with self.assertRaises(db.RuleError):
+            db.set_applicability(self.surveyor, internal, "Not Applicable", db_path=self.db_path)
+
+    def test_long_internal_notes_refused(self):
+        internal = self.make_internal_applicable(self.start())
+        with self.assertRaises(db.RuleError) as caught:
+            db.add_internal_area(self.surveyor, internal, db_path=self.db_path,
+                                 **{**GOOD_INTERNAL, "internal_insulation_notes": "x" * 1001})
+        self.assertIn("Notes must be 1000 characters or fewer", str(caught.exception))
+
+    def test_submitted_internal_area_cannot_be_changed(self):
+        checklist, internal = self.internal_ready()
+        area = db.add_internal_area(self.surveyor, internal, db_path=self.db_path, **GOOD_INTERNAL)
+        db.add_photograph(self.surveyor, internal, "photos/bedroom.jpg", area_label="Back bedroom",
+                          db_path=self.db_path)
+        db.submit_checklist(self.surveyor, checklist, db_path=self.db_path)
+        with self.assertRaises(db.RuleError):
+            db.update_internal_area(self.surveyor, area, db_path=self.db_path, **GOOD_INTERNAL)
+
+    # Rule 5
+    def test_submit_refused_when_applicable_internal_has_no_area(self):
+        checklist, internal = self.internal_ready()
+        db.add_photograph(self.surveyor, internal, "photos/wall.jpg", photo_caption="Bedroom wall",
+                          db_path=self.db_path)
+        with self.assertRaises(db.RuleError) as caught:
+            db.submit_checklist(self.surveyor, checklist, db_path=self.db_path)
+        self.assertIn("Add at least one internal wall area", str(caught.exception))
+        self.assertEqual(db.get_checklist(checklist, db_path=self.db_path)["status"], "Draft")
+
+    def test_every_internal_area_needs_its_own_photo(self):
+        checklist, internal = self.internal_ready()
+        for name in ("Back bedroom", "Kitchen"):
+            db.add_internal_area(self.surveyor, internal, db_path=self.db_path,
+                                 **{**GOOD_INTERNAL, "area_name": name})
+        with self.assertRaises(db.RuleError) as caught:
+            db.submit_checklist(self.surveyor, checklist, db_path=self.db_path)
+        self.assertIn("each internal wall area", str(caught.exception))
+        self.assertIn("Still to do: Back bedroom, Kitchen.", str(caught.exception))
+        db.add_photograph(self.surveyor, internal, "photos/bedroom.jpg", area_label="Back bedroom",
+                          db_path=self.db_path)
+        with self.assertRaises(db.RuleError) as caught:
+            db.submit_checklist(self.surveyor, checklist, db_path=self.db_path)
+        self.assertIn("Still to do: Kitchen.", str(caught.exception))
+        db.add_photograph(self.surveyor, internal, "photos/kitchen.jpg", area_label="Kitchen",
+                          db_path=self.db_path)
+        self.assertTrue(db.submit_checklist(self.surveyor, checklist, db_path=self.db_path))
+
+    # Rule 10
+    def test_internal_area_with_photos_cannot_be_removed(self):
+        internal = self.make_internal_applicable(self.start())
+        area = db.add_internal_area(self.surveyor, internal, db_path=self.db_path, **GOOD_INTERNAL)
+        photo = db.add_photograph(self.surveyor, internal, "photos/bedroom.jpg",
+                                  area_label="Back bedroom", db_path=self.db_path)
+        with self.assertRaises(db.RuleError) as caught:
+            db.delete_internal_area(self.surveyor, area, db_path=self.db_path)
+        self.assertIn("Delete the photos of Back bedroom first", str(caught.exception))
+        db.delete_photograph(self.surveyor, photo, db_path=self.db_path)
+        self.assertTrue(db.delete_internal_area(self.surveyor, area, db_path=self.db_path))
+
+    def test_renaming_an_internal_area_renames_its_photos(self):
+        internal = self.make_internal_applicable(self.start())
+        area = db.add_internal_area(self.surveyor, internal, db_path=self.db_path, **GOOD_INTERNAL)
+        photo = db.add_photograph(self.surveyor, internal, "photos/bedroom.jpg",
+                                  area_label="Back bedroom", db_path=self.db_path)
+        db.update_internal_area(self.surveyor, area, db_path=self.db_path,
+                                **{**GOOD_INTERNAL, "area_name": "Front bedroom"})
+        self.assertEqual(db.get_photograph(photo, db_path=self.db_path)["area_label"],
+                         "Front bedroom")
 
 
 class TestDeletePhoto(DatabaseTestCase):

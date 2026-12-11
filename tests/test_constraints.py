@@ -12,7 +12,7 @@ import sqlite3
 import unittest
 
 import db
-from tests.support import GOOD_ATTIC, GOOD_CAVITY, GOOD_EWI, DatabaseTestCase
+from tests.support import GOOD_ATTIC, GOOD_CAVITY, GOOD_EWI, GOOD_INTERNAL, DatabaseTestCase
 
 
 class TestUniqueRules(DatabaseTestCase):
@@ -244,6 +244,35 @@ class TestCheckRules(DatabaseTestCase):
             db.add_ewi_area(self.surveyor, ewi, db_path=self.db_path,
                             **{**GOOD_EWI, "external_core_vents_required": value})
 
+    def test_internal_area_is_whole_number_more_than_0(self):
+        # Migration 008 (Seona, 11 Dec): whole m², more than 0, like the cavity and external wall.
+        internal = self.make_internal_applicable(self.start())
+        for value in (0, -5, 20.5):
+            with self.subTest(value=value):
+                with self.assertRaises(sqlite3.IntegrityError) as caught:
+                    db.add_internal_area(self.surveyor, internal, db_path=self.db_path,
+                                         **{**GOOD_INTERNAL, "internal_insulation_m2": value})
+                self.assertIn("Area of internal wall must be a whole number", str(caught.exception))
+        area = db.add_internal_area(self.surveyor, internal, db_path=self.db_path,
+                                    **{**GOOD_INTERNAL, "internal_insulation_m2": 1})
+        with self.assertRaises(sqlite3.IntegrityError):
+            db.update_internal_area(self.surveyor, area, db_path=self.db_path,
+                                    **{**GOOD_INTERNAL, "internal_insulation_m2": 0})
+
+    def test_internal_yes_no_answers_are_1_or_0(self):
+        internal = self.make_internal_applicable(self.start())
+        for field in ("internal_core_vents_required", "internal_vent_covers_required",
+                      "internal_mechanical_fans_required"):
+            for value in (2, -1, "Yes", "N/A"):
+                with self.subTest(field=field, value=value):
+                    with self.assertRaises(sqlite3.IntegrityError) as caught:
+                        db.add_internal_area(self.surveyor, internal, db_path=self.db_path,
+                                             **{**GOOD_INTERNAL, field: value})
+                    self.assertIn("CHECK", str(caught.exception))
+            for value in (0, 1):
+                db.add_internal_area(self.surveyor, internal, db_path=self.db_path,
+                                     **{**GOOD_INTERNAL, field: value})
+
     def test_archived_flag_only_zero_or_one(self):
         self.assert_check_fails("UPDATE scheme_property SET is_archived = 2")
 
@@ -305,6 +334,18 @@ class TestNotNullRules(DatabaseTestCase):
         # Notes and the Other description (when the finish isn't Other) are optional.
         db.add_ewi_area(self.surveyor, ewi, db_path=self.db_path, **GOOD_EWI)
 
+    def test_missing_internal_required_field_rejected(self):
+        internal = self.make_internal_applicable(self.start())
+        for field in ("area_name", "internal_insulation_m2", "internal_core_vents_required",
+                      "internal_vent_covers_required", "internal_mechanical_fans_required"):
+            with self.subTest(field=field):
+                with self.assertRaises(sqlite3.IntegrityError) as caught:
+                    db.add_internal_area(self.surveyor, internal, db_path=self.db_path,
+                                         **{**GOOD_INTERNAL, field: None})
+                self.assertIn("NOT NULL", str(caught.exception))
+        # Notes are optional.
+        db.add_internal_area(self.surveyor, internal, db_path=self.db_path, **GOOD_INTERNAL)
+
     def test_optional_attic_fields_can_be_left_empty(self):
         checklist = self.start()
         attic = self.make_attic_applicable(checklist)
@@ -350,6 +391,14 @@ class TestForeignKeys(DatabaseTestCase):
                 "INSERT INTO ewi_area (checklist_measure_id, area_name, external_insulation_m2, "
                 "existing_external_wall_finish, external_core_vents_required) "
                 "VALUES (999, 'Front elevation', 60, 'Render', 1)")
+        self.assertIn("FOREIGN KEY", str(caught.exception))
+
+    def test_internal_area_for_missing_measure_rejected(self):
+        with closing_conn(self) as conn, self.assertRaises(sqlite3.IntegrityError) as caught:
+            conn.execute(
+                "INSERT INTO internal_area (checklist_measure_id, area_name, internal_insulation_m2, "
+                "internal_core_vents_required, internal_vent_covers_required, "
+                "internal_mechanical_fans_required) VALUES (999, 'Back bedroom', 20, 1, 0, 1)")
         self.assertIn("FOREIGN KEY", str(caught.exception))
 
     def test_photo_for_missing_measure_rejected(self):
@@ -420,6 +469,10 @@ class TestNotFound(DatabaseTestCase):
         self.assertIsNone(db.get_ewi_area(999, db_path=self.db_path))
         self.assertFalse(db.update_ewi_area(self.surveyor, 999, db_path=self.db_path, **GOOD_EWI))
         self.assertFalse(db.delete_ewi_area(self.surveyor, 999, db_path=self.db_path))
+        self.assertIsNone(db.get_internal_area(999, db_path=self.db_path))
+        self.assertFalse(db.update_internal_area(self.surveyor, 999, db_path=self.db_path,
+                                                 **GOOD_INTERNAL))
+        self.assertFalse(db.delete_internal_area(self.surveyor, 999, db_path=self.db_path))
 
 
 # One fixed UPDATE per limited column (schema/004_length_limits.sql).
@@ -435,6 +488,7 @@ UPDATE_SQL = {
     "cavity_notes": "UPDATE cwi_area SET cavity_notes = ?",
     "other_external_wall_finish": "UPDATE ewi_area SET other_external_wall_finish = ?",
     "external_insulation_notes": "UPDATE ewi_area SET external_insulation_notes = ?",
+    "internal_insulation_notes": "UPDATE internal_area SET internal_insulation_notes = ?",
     "area_label": "UPDATE photograph SET area_label = ?",
     "photo_caption": "UPDATE photograph SET photo_caption = ?",
 }
@@ -457,6 +511,13 @@ class TestLengthLimitsInDatabase(DatabaseTestCase):
         db.add_ewi_area(self.surveyor, ewi, db_path=self.db_path,
                         **{**GOOD_EWI, "existing_external_wall_finish": "Other",
                            "other_external_wall_finish": "Timber cladding"})
+        internal = self.make_internal_applicable(checklist)
+        db.add_internal_area(self.surveyor, internal, db_path=self.db_path, **GOOD_INTERNAL)
+
+    def test_internal_area_name_limit_in_database(self):
+        with closing_conn(self) as conn, self.assertRaises(sqlite3.IntegrityError) as caught:
+            conn.execute("UPDATE internal_area SET area_name = ?", ("x" * 101,))
+        self.assertIn("Area name must be 100 characters or fewer", str(caught.exception))
 
     def test_ewi_area_name_limit_in_database(self):
         with closing_conn(self) as conn, self.assertRaises(sqlite3.IntegrityError) as caught:

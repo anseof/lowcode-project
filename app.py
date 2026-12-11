@@ -50,6 +50,9 @@ YES_NO_FIELDS = ("roof_vents_required", "soffit_vents_required",
 # Yes / No like the attic (Seona, 10 Dec): 1 is Yes, 0 is No.
 CAVITY_YES_NO_FIELDS = ("cavity_core_vents_required", "cavity_vent_covers_required",
                         "cavity_mechanical_fans_required")
+# Same three questions for internal walls (Seona, 11 Dec).
+INTERNAL_YES_NO_FIELDS = ("internal_core_vents_required", "internal_vent_covers_required",
+                          "internal_mechanical_fans_required")
 
 
 # ---------------------------------------------------------------- login
@@ -195,6 +198,8 @@ def show_checklist(checklist_id):
             measure["areas"] = db.list_cwi_areas(mid)
         elif measure["measure"] == "External Wall Insulation":
             measure["areas"] = db.list_ewi_areas(mid)
+        elif measure["measure"] == "Internal Wall Insulation":
+            measure["areas"] = db.list_internal_areas(mid)
         else:
             measure["areas"] = []
     can_edit = (g.user["user_id"] == checklist["surveyor_id"]
@@ -243,6 +248,11 @@ def set_applicability(measure_id):
         flash("External Wall Insulation marked Applicable. Next: fill in the external wall area.",
               "success")
         return redirect(url_for("new_ewi_area", measure_id=measure_id))
+    # And the internal wall.
+    if name == "Internal Wall Insulation" and not db.list_internal_areas(measure_id):
+        flash("Internal Wall Insulation marked Applicable. Next: fill in the internal wall area.",
+              "success")
+        return redirect(url_for("new_internal_area", measure_id=measure_id))
     flash(f"{name} marked Applicable. Next: add at least one photo.", "success")
     return back
 
@@ -558,6 +568,95 @@ def delete_ewi_area(area_id):
     return redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
 
 
+# ---------------------------------------------------------------- internal wall areas (Phase 3)
+
+def internal_fields_from_form(form):
+    """Turn the internal wall form into db values. Raises ValueError if the area isn't a number."""
+    text = form.get("internal_insulation_m2", "").strip()
+    fields = {
+        "area_name": form.get("area_name", "").strip() or None,
+        # Whole number only (migration 008).
+        "internal_insulation_m2": int(text) if text else None,
+        "internal_insulation_notes": form.get("internal_insulation_notes", "").strip() or None,
+    }
+    for name in INTERNAL_YES_NO_FIELDS:
+        # Yes / No like the cavity: 1 is Yes, 0 is No.
+        value = form.get(name)
+        fields[name] = int(value) if value in ("0", "1") else None
+    return fields
+
+
+def save_internal_area(form, save):
+    """Shared by add and edit. Returns an error message, or None if it saved."""
+    try:
+        save(**internal_fields_from_form(form))
+    except ValueError:
+        return "Measurements must be whole numbers, for example 20."
+    except db.RuleError as error:
+        return str(error)
+    except sqlite3.IntegrityError as error:
+        return friendly(error)
+    return None
+
+
+def render_internal_form(measure, area, form, status=200):
+    checklist = db.get_checklist(measure["checklist_id"])  # names the house at the top of the form
+    return render_template("internal_form.html", form=form, measure=measure, area=area,
+                           checklist=checklist), status
+
+
+@app.route("/measures/<int:measure_id>/internal/new", methods=["GET", "POST"])
+@role_required(db.SURVEYOR)
+def new_internal_area(measure_id):
+    measure = measure_or_404(measure_id)
+    if request.method == "POST":
+        error = save_internal_area(
+            request.form,
+            lambda **fields: db.add_internal_area(g.user["user_id"], measure_id, **fields))
+        if error is None:
+            flash("Internal wall area added. Next: add a photo of that wall, "
+                  "or add another wall area.", "success")
+            return redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
+        flash(error, "error")
+        return render_internal_form(measure, None, request.form, 400)
+    return render_internal_form(measure, None, request.form)
+
+
+@app.route("/internal/<int:area_id>/edit", methods=["GET", "POST"])
+@role_required(db.SURVEYOR)
+def edit_internal_area(area_id):
+    area = db.get_internal_area(area_id)
+    if area is None:
+        abort(404)
+    measure = db.get_measure_by_id(area["checklist_measure_id"])
+    if request.method == "POST":
+        error = save_internal_area(
+            request.form,
+            lambda **fields: db.update_internal_area(g.user["user_id"], area_id, **fields))
+        if error is None:
+            flash("Internal wall area saved.", "success")
+            return redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
+        flash(error, "error")
+        return render_internal_form(measure, area, request.form, 400)
+    form = {k: ("" if v is None else str(v)) for k, v in area.items()}
+    return render_internal_form(measure, area, form)
+
+
+@app.post("/internal/<int:area_id>/delete")
+@role_required(db.SURVEYOR)
+def delete_internal_area(area_id):
+    area = db.get_internal_area(area_id)
+    if area is None:
+        abort(404)
+    measure = db.get_measure_by_id(area["checklist_measure_id"])
+    try:
+        db.delete_internal_area(g.user["user_id"], area_id)
+        flash("Internal wall area removed.", "success")
+    except db.RuleError as error:
+        flash(str(error), "error")
+    return redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
+
+
 # ---------------------------------------------------------------- photos
 
 @app.post("/measures/<int:measure_id>/photos")
@@ -682,7 +781,7 @@ def friendly(error):
     if "NOT NULL" in text:
         return "Please fill in every required field."
     if "whole number" in text or "Describe the wall finish" in text:
-        return text + "."  # migrations 005, 006 and 007 write these messages for users
+        return text + "."  # migrations 005 to 008 write these messages for users
     if "CHECK" in text:
         return "One of the values isn't allowed. Measurements can't be negative, and areas must be more than 0 m²."
     return "That couldn't be saved. Please check the form."

@@ -76,6 +76,16 @@ EWI_FIELDS = (
 )
 EWI_FINISHES = ("Pebbledash", "Render", "Brick", "Stone", "Other")
 
+# Phase 3 (migration 008): the internal wall questions from the paper survey form.
+INTERNAL_FIELDS = (
+    "area_name",
+    "internal_insulation_m2",
+    "internal_core_vents_required",
+    "internal_vent_covers_required",
+    "internal_mechanical_fans_required",
+    "internal_insulation_notes",
+)
+
 
 # Longest text the app accepts in each field (Week 3 review, finding 10).
 MAX_LENGTH = {
@@ -88,6 +98,7 @@ MAX_LENGTH = {
     "cavity_notes": 1000,
     "other_external_wall_finish": 100,
     "external_insulation_notes": 1000,
+    "internal_insulation_notes": 1000,
     "area_label": 100,
     "photo_caption": 200,
     "review_comments": 1000,
@@ -103,6 +114,7 @@ FIELD_LABELS = {
     "cavity_notes": "Notes",
     "other_external_wall_finish": "Other wall finish",
     "external_insulation_notes": "Notes",
+    "internal_insulation_notes": "Notes",
     "area_label": "Area",
     "photo_caption": "Caption",
     "review_comments": "Comments",
@@ -394,8 +406,9 @@ def set_applicability(surveyor_id, checklist_measure_id, applicability, db_path=
                 "SELECT (SELECT COUNT(*) FROM attic_insulation_area WHERE checklist_measure_id = ?)"
                 " + (SELECT COUNT(*) FROM cwi_area WHERE checklist_measure_id = ?)"
                 " + (SELECT COUNT(*) FROM ewi_area WHERE checklist_measure_id = ?)"
+                " + (SELECT COUNT(*) FROM internal_area WHERE checklist_measure_id = ?)"
                 " + (SELECT COUNT(*) FROM photograph WHERE checklist_measure_id = ?)",
-                (checklist_measure_id,) * 4,
+                (checklist_measure_id,) * 5,
             ).fetchone()[0]
             if used:
                 raise RuleError("Remove this measure's areas and photos before changing it.")
@@ -407,7 +420,8 @@ def set_applicability(surveyor_id, checklist_measure_id, applicability, db_path=
 
 
 # ---------------------------------------------------------------- area photos (rule 10)
-# Photos name their area by text (area_label), for attic, cavity and external wall areas alike.
+# Photos name their area by text (area_label), for attic, cavity, external and internal wall
+# areas alike.
 
 def _rename_area_photos(conn, checklist_measure_id, old_name, new_name):
     """Business rule 10: a rename carries over to the photos labelled with the old name."""
@@ -702,6 +716,96 @@ def delete_ewi_area(surveyor_id, ewi_area_id, db_path=None):
         return True
 
 
+# ---------------------------------------------------------------- internal wall areas (Phase 3)
+
+def _internal_values(fields):
+    """Check an internal wall area's fields and return them in INTERNAL_FIELDS order."""
+    unknown = set(fields) - set(INTERNAL_FIELDS)
+    if unknown:
+        raise TypeError(f"Unknown internal wall field(s): {sorted(unknown)}")
+    check_lengths(area_name=fields.get("area_name"),
+                  internal_insulation_notes=fields.get("internal_insulation_notes"))
+    return [fields.get(name) for name in INTERNAL_FIELDS]
+
+
+def add_internal_area(surveyor_id, checklist_measure_id, db_path=None, **fields):
+    """Business rule 6: only under an Applicable Internal Wall Insulation measure.
+    fields are the internal_area columns (see INTERNAL_FIELDS)."""
+    values = _internal_values(fields)
+    with closing(get_connection(db_path)) as conn, conn:
+        row = _checklist_for_measure(conn, checklist_measure_id)
+        if row is None:
+            raise RuleError("That measure doesn't exist.")
+        _require_editable(row, surveyor_id)
+        if row["measure"] != "Internal Wall Insulation":
+            raise RuleError("Internal wall areas can only be added under Internal Wall Insulation.")
+        if row["applicability"] != "Applicable":
+            raise RuleError("Mark Internal Wall Insulation as Applicable before adding "
+                            "internal wall areas.")
+        cursor = conn.execute(
+            "INSERT INTO internal_area (checklist_measure_id, area_name, internal_insulation_m2, "
+            "internal_core_vents_required, internal_vent_covers_required, "
+            "internal_mechanical_fans_required, internal_insulation_notes) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            [checklist_measure_id, *values],
+        )
+        return cursor.lastrowid
+
+
+def get_internal_area(internal_area_id, db_path=None):
+    with closing(get_connection(db_path)) as conn:
+        return _one(conn.execute(
+            "SELECT * FROM internal_area WHERE internal_area_id = ?",
+            (internal_area_id,)).fetchone())
+
+
+def list_internal_areas(checklist_measure_id, db_path=None):
+    with closing(get_connection(db_path)) as conn:
+        rows = conn.execute(
+            "SELECT * FROM internal_area WHERE checklist_measure_id = ? ORDER BY internal_area_id",
+            (checklist_measure_id,),
+        )
+        return [dict(r) for r in rows]
+
+
+def update_internal_area(surveyor_id, internal_area_id, db_path=None, **fields):
+    """Replaces every internal wall field with the values given. Returns False if not found."""
+    values = _internal_values(fields)
+    with closing(get_connection(db_path)) as conn, conn:
+        area = conn.execute(
+            "SELECT checklist_measure_id, area_name FROM internal_area WHERE internal_area_id = ?",
+            (internal_area_id,),
+        ).fetchone()
+        if area is None:
+            return False
+        _require_editable(_checklist_for_measure(conn, area["checklist_measure_id"]), surveyor_id)
+        _rename_area_photos(conn, area["checklist_measure_id"], area["area_name"],
+                            fields.get("area_name"))
+        conn.execute(
+            "UPDATE internal_area SET area_name = ?, internal_insulation_m2 = ?, "
+            "internal_core_vents_required = ?, internal_vent_covers_required = ?, "
+            "internal_mechanical_fans_required = ?, internal_insulation_notes = ? "
+            "WHERE internal_area_id = ?",
+            [*values, internal_area_id],
+        )
+        return True
+
+
+def delete_internal_area(surveyor_id, internal_area_id, db_path=None):
+    """Business rule 10: refused while photos are labelled with this area's name."""
+    with closing(get_connection(db_path)) as conn, conn:
+        area = conn.execute(
+            "SELECT checklist_measure_id, area_name FROM internal_area WHERE internal_area_id = ?",
+            (internal_area_id,),
+        ).fetchone()
+        if area is None:
+            return False
+        _require_editable(_checklist_for_measure(conn, area["checklist_measure_id"]), surveyor_id)
+        _refuse_if_area_has_photos(conn, area["checklist_measure_id"], area["area_name"])
+        conn.execute("DELETE FROM internal_area WHERE internal_area_id = ?", (internal_area_id,))
+        return True
+
+
 # ---------------------------------------------------------------- photographs
 
 def add_photograph(surveyor_id, checklist_measure_id, file_location, area_label=None,
@@ -760,9 +864,9 @@ def list_photographs(checklist_measure_id, db_path=None):
 # ---------------------------------------------------------------- review workflow
 
 def submit_checklist(surveyor_id, checklist_id, db_path=None):
-    """Business rule 5: every measure marked, an Applicable attic, cavity wall or external
-    wall has an area, every Applicable measure has a photo, and every attic, cavity wall and
-    external wall area has a photo of its own.
+    """Business rule 5: every measure marked, an Applicable attic, cavity wall, external wall
+    or internal wall has an area, every Applicable measure has a photo, and every attic,
+    cavity wall, external wall and internal wall area has a photo of its own.
     Returns False if there is no such checklist."""
     with closing(get_connection(db_path)) as conn, conn:
         checklist = conn.execute(
@@ -791,12 +895,13 @@ def submit_checklist(surveyor_id, checklist_id, db_path=None):
             "                WHERE w.checklist_measure_id = m.checklist_measure_id) "
             "AND NOT EXISTS (SELECT 1 FROM ewi_area AS e "
             "                WHERE e.checklist_measure_id = m.checklist_measure_id) "
+            "AND NOT EXISTS (SELECT 1 FROM internal_area AS i "
+            "                WHERE i.checklist_measure_id = m.checklist_measure_id) "
             "ORDER BY m.checklist_measure_id",
             (checklist_id,))]
         if no_photo:
             raise RuleError("Add at least one photo for: " + ", ".join(no_photo) + ".")
         # Week 6 review: an Applicable attic needs at least one attic area.
-        # (Internal insulation gets the same check when its area table is built.)
         attic_without_area = conn.execute(
             "SELECT 1 FROM checklist_measure AS m "
             "WHERE m.checklist_id = ? AND m.measure = 'Attic Insulation' "
@@ -868,6 +973,30 @@ def submit_checklist(surveyor_id, checklist_id, db_path=None):
             raise RuleError("Add a photo of each external wall area, with that area picked as "
                             "the photo's Area. Still to do: "
                             + ", ".join(external_without_photo) + ".")
+        # Phase 3: the same two checks for internal walls (Seona, 11 Dec).
+        internal_without_area = conn.execute(
+            "SELECT 1 FROM checklist_measure AS m "
+            "WHERE m.checklist_id = ? AND m.measure = 'Internal Wall Insulation' "
+            "AND m.applicability = 'Applicable' "
+            "AND NOT EXISTS (SELECT 1 FROM internal_area AS i "
+            "                WHERE i.checklist_measure_id = m.checklist_measure_id)",
+            (checklist_id,)).fetchone()
+        if internal_without_area:
+            raise RuleError("Add at least one internal wall area before you submit: "
+                            "Internal Wall Insulation is marked Applicable but has no areas.")
+        inside_without_photo = [r["area_name"] for r in conn.execute(
+            "SELECT i.area_name FROM internal_area AS i "
+            "JOIN checklist_measure AS m ON m.checklist_measure_id = i.checklist_measure_id "
+            "WHERE m.checklist_id = ? "
+            "AND NOT EXISTS (SELECT 1 FROM photograph AS p "
+            "                WHERE p.checklist_measure_id = i.checklist_measure_id "
+            "                AND p.area_label = i.area_name) "
+            "ORDER BY i.internal_area_id",
+            (checklist_id,))]
+        if inside_without_photo:
+            raise RuleError("Add a photo of each internal wall area, with that area picked as "
+                            "the photo's Area. Still to do: "
+                            + ", ".join(inside_without_photo) + ".")
         conn.execute(
             "UPDATE house_checklist SET status = 'Submitted' WHERE checklist_id = ?",
             (checklist_id,),

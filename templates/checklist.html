@@ -131,8 +131,36 @@
   <p class="mt-2 text-slate-700">No external wall areas yet.</p>
   {% if can_edit %}<p class="mt-3"><a class="{{ ui.secondary }}" href="{{ url_for('new_ewi_area', measure_id=m.checklist_measure_id) }}">Fill in the external wall area</a></p>{% endif %}
   {% endif %}
-  {% elif m.applicability == 'Applicable' %}
-  <p class="mt-4 text-slate-700">Area details for this measure come in a later version. Photos can be added now.</p>
+  {% elif m.measure == 'Internal Wall Insulation' and m.applicability == 'Applicable' %}
+  <h3 class="mt-6 font-semibold">Internal wall areas</h3>
+  {% if m.areas %}
+  <ul class="mt-2 space-y-3">
+    {% for a in m.areas %}
+    <li class="rounded-md border border-slate-300 p-3">
+      <p class="font-semibold">{{ a.area_name }}</p>
+      <dl class="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-3">
+        <div><dt class="text-slate-700">Internal wall area</dt><dd>{{ a.internal_insulation_m2 }} m²</dd></div>
+        <div><dt class="text-slate-700">Core vents</dt><dd>{{ 'Yes' if a.internal_core_vents_required else 'No' }}</dd></div>
+        <div><dt class="text-slate-700">Vent covers</dt><dd>{{ 'Yes' if a.internal_vent_covers_required else 'No' }}</dd></div>
+        <div><dt class="text-slate-700">Mechanical fans</dt><dd>{{ 'Yes' if a.internal_mechanical_fans_required else 'No' }}</dd></div>
+      </dl>
+      {% if a.internal_insulation_notes %}<p class="mt-2 text-sm"><span class="text-slate-700">Notes:</span> {{ a.internal_insulation_notes }}</p>{% endif %}
+      {% if can_edit %}
+      <div class="mt-3 flex flex-wrap gap-2">
+        <a class="{{ ui.small }}" href="{{ url_for('edit_internal_area', area_id=a.internal_area_id) }}">Edit {{ a.area_name }}</a>
+        <form method="post" action="{{ url_for('delete_internal_area', area_id=a.internal_area_id) }}">
+          <button type="submit" class="{{ ui.danger }}">Remove {{ a.area_name }}</button>
+        </form>
+      </div>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% if can_edit %}<p class="mt-3"><a class="{{ ui.small }}" href="{{ url_for('new_internal_area', measure_id=m.checklist_measure_id) }}">Add another wall area</a></p>{% endif %}
+  {% else %}
+  <p class="mt-2 text-slate-700">No internal wall areas yet.</p>
+  {% if can_edit %}<p class="mt-3"><a class="{{ ui.secondary }}" href="{{ url_for('new_internal_area', measure_id=m.checklist_measure_id) }}">Fill in the internal wall area</a></p>{% endif %}
+  {% endif %}
   {% endif %}
 
   {# 3. Photos last #}
@@ -197,7 +225,7 @@
 
 {% if can_edit %}
 <section class="{{ ui.card }}">
-  <p class="text-slate-700">Submit when every measure is marked, each Applicable measure has its areas and at least one photo, and each attic, cavity wall and external wall area has a photo of its own.</p>
+  <p class="text-slate-700">Submit when every measure is marked, each Applicable measure has its areas and at least one photo, and each attic, cavity wall, external wall and internal wall area has a photo of its own.</p>
   {# Week 6 re-score: ask before submitting, since the surveyor can't change it afterwards. #}
   <details class="mt-3">
     <summary class="{{ ui.primary }} w-fit cursor-pointer list-none [&::-webkit-details-marker]:hidden">Submit for review</summary>

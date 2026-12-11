@@ -10,7 +10,7 @@ import unittest
 from html.parser import HTMLParser
 
 import db
-from tests.support import GOOD_ATTIC, GOOD_CAVITY, GOOD_EWI, DatabaseTestCase
+from tests.support import GOOD_ATTIC, GOOD_CAVITY, GOOD_EWI, GOOD_INTERNAL, DatabaseTestCase
 
 try:
     import flask  # noqa: F401
@@ -266,16 +266,19 @@ class TestWeek6Redesign(WebTestCase):
         self.assertTrue(again.headers["Location"].endswith(f"/checklists/{checklist}"))
 
     def test_other_measures_say_the_next_step(self):
-        # Internal insulation has no area form yet, so it goes back to the checklist.
+        # Every measure has an area form now (internal wall, 11 Dec), so the photo hint shows
+        # when a measure that already has an area is marked Applicable again.
         self.as_surveyor()
         checklist = self.start()
         internal = self.measure_id(checklist, "Internal Wall Insulation")
-        response = self.mark(internal, "Applicable")
-        self.assertTrue(response.headers["Location"].endswith(f"/checklists/{checklist}"))
-        self.assertIn(b"Next: add at least one photo", self.client.get(response.headers["Location"]).data)
         self.mark(internal, "Not Applicable")
         self.assertIn(b"Internal Wall Insulation marked Not Applicable",
                       self.client.get(f"/checklists/{checklist}").data)
+        self.mark(internal, "Applicable")
+        db.add_internal_area(self.surveyor, internal, **GOOD_INTERNAL)
+        response = self.mark(internal, "Applicable")
+        self.assertTrue(response.headers["Location"].endswith(f"/checklists/{checklist}"))
+        self.assertIn(b"Next: add at least one photo", self.client.get(response.headers["Location"]).data)
 
     def test_photo_without_area_or_caption_refused_and_file_not_kept(self):
         self.as_surveyor()
@@ -547,6 +550,87 @@ class TestExternalWallJourney(WebTestCase):
         self.as_surveyor()
         self.assertEqual(self.client.get("/ewi/999/edit").status_code, 404)
         self.assertEqual(self.client.post("/ewi/999/delete").status_code, 404)
+
+
+class TestInternalWallJourney(WebTestCase):
+    """Phase 3: the internal wall section, through the web pages."""
+
+    FORM = {"area_name": "Back bedroom", "internal_insulation_m2": "20",
+            "internal_core_vents_required": "1", "internal_vent_covers_required": "0",
+            "internal_mechanical_fans_required": "1"}
+
+    def test_marking_internal_applicable_opens_the_internal_form(self):
+        self.as_surveyor()
+        checklist = self.start()
+        internal = self.measure_id(checklist, "Internal Wall Insulation")
+        response = self.client.post(f"/measures/{internal}/applicability",
+                                    data={"applicability": "Applicable"})
+        self.assertTrue(response.headers["Location"].endswith(f"/measures/{internal}/internal/new"))
+        page = self.client.get(response.headers["Location"]).data
+        self.assertIn(b"Next: fill in the internal wall area", page)
+        self.assertIn("Area of this internal wall (m²)".encode(), page)
+        self.assertIn(b"Only the wall named above", page)
+        self.assertIn(b'placeholder="e.g. Back bedroom"', page)
+        for question in (b"Core vents required?", b"Vent covers required?",
+                         b"Mechanical fans required?"):
+            self.assertIn(question, page)
+        self.assertIn(b"Record each wall type as its own area", page, "help line at the top")
+        self.assertIn(b"HC-0001", page, "the form names the property")
+
+    def test_add_edit_and_remove_an_internal_area(self):
+        self.as_surveyor()
+        checklist = self.start()
+        internal = self.make_internal_applicable(checklist)
+        response = self.client.post(f"/measures/{internal}/internal/new", data=self.FORM)
+        self.assertEqual(response.status_code, 302)
+        [area] = db.list_internal_areas(internal)
+        self.assertEqual((area["internal_insulation_m2"], area["internal_core_vents_required"],
+                          area["internal_vent_covers_required"],
+                          area["internal_mechanical_fans_required"]), (20, 1, 0, 1))
+        page = self.client.get(f"/checklists/{checklist}").data
+        self.assertIn(b"Internal wall areas", page)
+        self.assertIn(b"Back bedroom", page)
+        self.assertIn("20 m²".encode(), page)
+
+        edit = self.client.get(f"/internal/{area['internal_area_id']}/edit").data
+        self.assertIn(b'value="20"', edit, "the saved area is filled in again")
+        self.client.post(f"/internal/{area['internal_area_id']}/edit",
+                         data={**self.FORM, "internal_insulation_m2": "24",
+                               "internal_insulation_notes": "Damp patch by window"})
+        page = self.client.get(f"/checklists/{checklist}").data
+        self.assertIn("24 m²".encode(), page)
+        self.assertIn(b"Damp patch by window", page)
+
+        self.client.post(f"/internal/{area['internal_area_id']}/delete")
+        self.assertEqual(db.list_internal_areas(internal), [])
+
+    def test_internal_form_refuses_bad_answers(self):
+        self.as_surveyor()
+        internal = self.make_internal_applicable(self.start())
+        for changes, message in [
+                ({"internal_insulation_m2": "20.5"}, b"whole numbers"),
+                ({"internal_insulation_m2": "0"}, b"more than 0"),
+                ({"area_name": ""}, b"fill in every required field"),
+                ({"internal_vent_covers_required": ""}, b"fill in every required field")]:
+            with self.subTest(changes=changes):
+                response = self.client.post(f"/measures/{internal}/internal/new",
+                                            data={**self.FORM, **changes})
+                self.assertEqual(response.status_code, 400)
+                self.assertIn(message, response.data)
+        self.assertEqual(db.list_internal_areas(internal), [])
+
+    def test_photo_area_list_offers_the_internal_areas(self):
+        self.as_surveyor()
+        checklist = self.start()
+        internal = self.make_internal_applicable(checklist)
+        db.add_internal_area(self.surveyor, internal, **GOOD_INTERNAL)
+        page = self.client.get(f"/checklists/{checklist}").data.decode()
+        self.assertIn("<option selected>Back bedroom</option>", page)
+
+    def test_missing_internal_area_is_404(self):
+        self.as_surveyor()
+        self.assertEqual(self.client.get("/internal/999/edit").status_code, 404)
+        self.assertEqual(self.client.post("/internal/999/delete").status_code, 404)
 
 
 if __name__ == "__main__":
