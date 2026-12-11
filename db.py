@@ -65,6 +65,17 @@ CWI_FIELDS = (
     "cavity_notes",
 )
 
+# Phase 3 (migration 007): the external wall questions from the paper survey form.
+EWI_FIELDS = (
+    "area_name",
+    "external_insulation_m2",
+    "existing_external_wall_finish",
+    "other_external_wall_finish",
+    "external_core_vents_required",
+    "external_insulation_notes",
+)
+EWI_FINISHES = ("Pebbledash", "Render", "Brick", "Stone", "Other")
+
 
 # Longest text the app accepts in each field (Week 3 review, finding 10).
 MAX_LENGTH = {
@@ -75,6 +86,8 @@ MAX_LENGTH = {
     "area_name": 100,
     "attic_notes": 1000,
     "cavity_notes": 1000,
+    "other_external_wall_finish": 100,
+    "external_insulation_notes": 1000,
     "area_label": 100,
     "photo_caption": 200,
     "review_comments": 1000,
@@ -88,6 +101,8 @@ FIELD_LABELS = {
     "area_name": "Area name",
     "attic_notes": "Notes",
     "cavity_notes": "Notes",
+    "other_external_wall_finish": "Other wall finish",
+    "external_insulation_notes": "Notes",
     "area_label": "Area",
     "photo_caption": "Caption",
     "review_comments": "Comments",
@@ -378,8 +393,9 @@ def set_applicability(surveyor_id, checklist_measure_id, applicability, db_path=
             used = conn.execute(
                 "SELECT (SELECT COUNT(*) FROM attic_insulation_area WHERE checklist_measure_id = ?)"
                 " + (SELECT COUNT(*) FROM cwi_area WHERE checklist_measure_id = ?)"
+                " + (SELECT COUNT(*) FROM ewi_area WHERE checklist_measure_id = ?)"
                 " + (SELECT COUNT(*) FROM photograph WHERE checklist_measure_id = ?)",
-                (checklist_measure_id, checklist_measure_id, checklist_measure_id),
+                (checklist_measure_id,) * 4,
             ).fetchone()[0]
             if used:
                 raise RuleError("Remove this measure's areas and photos before changing it.")
@@ -391,7 +407,7 @@ def set_applicability(surveyor_id, checklist_measure_id, applicability, db_path=
 
 
 # ---------------------------------------------------------------- area photos (rule 10)
-# Photos name their area by text (area_label), for attic and cavity areas alike.
+# Photos name their area by text (area_label), for attic, cavity and external wall areas alike.
 
 def _rename_area_photos(conn, checklist_measure_id, old_name, new_name):
     """Business rule 10: a rename carries over to the photos labelled with the old name."""
@@ -590,6 +606,102 @@ def delete_cwi_area(surveyor_id, cwi_area_id, db_path=None):
         return True
 
 
+# ---------------------------------------------------------------- external wall areas (Phase 3)
+
+def _ewi_values(fields):
+    """Check an external wall area's fields and return them in EWI_FIELDS order."""
+    unknown = set(fields) - set(EWI_FIELDS)
+    if unknown:
+        raise TypeError(f"Unknown external wall field(s): {sorted(unknown)}")
+    fields = dict(fields)
+    if fields.get("existing_external_wall_finish") != "Other":
+        # The description only belongs with Other, so a stale one isn't kept.
+        fields["other_external_wall_finish"] = None
+    elif not (fields.get("other_external_wall_finish") or "").strip():
+        raise RuleError("Describe the wall finish when you pick Other.")
+    check_lengths(area_name=fields.get("area_name"),
+                  other_external_wall_finish=fields.get("other_external_wall_finish"),
+                  external_insulation_notes=fields.get("external_insulation_notes"))
+    return [fields.get(name) for name in EWI_FIELDS]
+
+
+def add_ewi_area(surveyor_id, checklist_measure_id, db_path=None, **fields):
+    """Business rule 6: only under an Applicable External Wall Insulation measure.
+    fields are the ewi_area columns (see EWI_FIELDS)."""
+    values = _ewi_values(fields)
+    with closing(get_connection(db_path)) as conn, conn:
+        row = _checklist_for_measure(conn, checklist_measure_id)
+        if row is None:
+            raise RuleError("That measure doesn't exist.")
+        _require_editable(row, surveyor_id)
+        if row["measure"] != "External Wall Insulation":
+            raise RuleError("External wall areas can only be added under External Wall Insulation.")
+        if row["applicability"] != "Applicable":
+            raise RuleError("Mark External Wall Insulation as Applicable before adding "
+                            "external wall areas.")
+        cursor = conn.execute(
+            "INSERT INTO ewi_area (checklist_measure_id, area_name, external_insulation_m2, "
+            "existing_external_wall_finish, other_external_wall_finish, "
+            "external_core_vents_required, external_insulation_notes) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            [checklist_measure_id, *values],
+        )
+        return cursor.lastrowid
+
+
+def get_ewi_area(ewi_area_id, db_path=None):
+    with closing(get_connection(db_path)) as conn:
+        return _one(conn.execute(
+            "SELECT * FROM ewi_area WHERE ewi_area_id = ?", (ewi_area_id,)).fetchone())
+
+
+def list_ewi_areas(checklist_measure_id, db_path=None):
+    with closing(get_connection(db_path)) as conn:
+        rows = conn.execute(
+            "SELECT * FROM ewi_area WHERE checklist_measure_id = ? ORDER BY ewi_area_id",
+            (checklist_measure_id,),
+        )
+        return [dict(r) for r in rows]
+
+
+def update_ewi_area(surveyor_id, ewi_area_id, db_path=None, **fields):
+    """Replaces every external wall field with the values given. Returns False if not found."""
+    values = _ewi_values(fields)
+    with closing(get_connection(db_path)) as conn, conn:
+        area = conn.execute(
+            "SELECT checklist_measure_id, area_name FROM ewi_area WHERE ewi_area_id = ?",
+            (ewi_area_id,),
+        ).fetchone()
+        if area is None:
+            return False
+        _require_editable(_checklist_for_measure(conn, area["checklist_measure_id"]), surveyor_id)
+        _rename_area_photos(conn, area["checklist_measure_id"], area["area_name"],
+                            fields.get("area_name"))
+        conn.execute(
+            "UPDATE ewi_area SET area_name = ?, external_insulation_m2 = ?, "
+            "existing_external_wall_finish = ?, other_external_wall_finish = ?, "
+            "external_core_vents_required = ?, external_insulation_notes = ? "
+            "WHERE ewi_area_id = ?",
+            [*values, ewi_area_id],
+        )
+        return True
+
+
+def delete_ewi_area(surveyor_id, ewi_area_id, db_path=None):
+    """Business rule 10: refused while photos are labelled with this area's name."""
+    with closing(get_connection(db_path)) as conn, conn:
+        area = conn.execute(
+            "SELECT checklist_measure_id, area_name FROM ewi_area WHERE ewi_area_id = ?",
+            (ewi_area_id,),
+        ).fetchone()
+        if area is None:
+            return False
+        _require_editable(_checklist_for_measure(conn, area["checklist_measure_id"]), surveyor_id)
+        _refuse_if_area_has_photos(conn, area["checklist_measure_id"], area["area_name"])
+        conn.execute("DELETE FROM ewi_area WHERE ewi_area_id = ?", (ewi_area_id,))
+        return True
+
+
 # ---------------------------------------------------------------- photographs
 
 def add_photograph(surveyor_id, checklist_measure_id, file_location, area_label=None,
@@ -648,9 +760,9 @@ def list_photographs(checklist_measure_id, db_path=None):
 # ---------------------------------------------------------------- review workflow
 
 def submit_checklist(surveyor_id, checklist_id, db_path=None):
-    """Business rule 5: every measure marked, an Applicable attic or cavity wall has an area,
-    every Applicable measure has a photo, and every attic and cavity wall area has a photo
-    of its own.
+    """Business rule 5: every measure marked, an Applicable attic, cavity wall or external
+    wall has an area, every Applicable measure has a photo, and every attic, cavity wall and
+    external wall area has a photo of its own.
     Returns False if there is no such checklist."""
     with closing(get_connection(db_path)) as conn, conn:
         checklist = conn.execute(
@@ -677,12 +789,14 @@ def submit_checklist(surveyor_id, checklist_id, db_path=None):
             "                WHERE a.checklist_measure_id = m.checklist_measure_id) "
             "AND NOT EXISTS (SELECT 1 FROM cwi_area AS w "
             "                WHERE w.checklist_measure_id = m.checklist_measure_id) "
+            "AND NOT EXISTS (SELECT 1 FROM ewi_area AS e "
+            "                WHERE e.checklist_measure_id = m.checklist_measure_id) "
             "ORDER BY m.checklist_measure_id",
             (checklist_id,))]
         if no_photo:
             raise RuleError("Add at least one photo for: " + ", ".join(no_photo) + ".")
         # Week 6 review: an Applicable attic needs at least one attic area.
-        # (EWI and internal get the same check when their area tables are built.)
+        # (Internal insulation gets the same check when its area table is built.)
         attic_without_area = conn.execute(
             "SELECT 1 FROM checklist_measure AS m "
             "WHERE m.checklist_id = ? AND m.measure = 'Attic Insulation' "
@@ -730,6 +844,30 @@ def submit_checklist(surveyor_id, checklist_id, db_path=None):
         if wall_without_photo:
             raise RuleError("Add a photo of each cavity wall area, with that area picked as the "
                             "photo's Area. Still to do: " + ", ".join(wall_without_photo) + ".")
+        # Phase 3: the same two checks for external walls (Seona, 10 Dec).
+        ewi_without_area = conn.execute(
+            "SELECT 1 FROM checklist_measure AS m "
+            "WHERE m.checklist_id = ? AND m.measure = 'External Wall Insulation' "
+            "AND m.applicability = 'Applicable' "
+            "AND NOT EXISTS (SELECT 1 FROM ewi_area AS e "
+            "                WHERE e.checklist_measure_id = m.checklist_measure_id)",
+            (checklist_id,)).fetchone()
+        if ewi_without_area:
+            raise RuleError("Add at least one external wall area before you submit: "
+                            "External Wall Insulation is marked Applicable but has no areas.")
+        external_without_photo = [r["area_name"] for r in conn.execute(
+            "SELECT e.area_name FROM ewi_area AS e "
+            "JOIN checklist_measure AS m ON m.checklist_measure_id = e.checklist_measure_id "
+            "WHERE m.checklist_id = ? "
+            "AND NOT EXISTS (SELECT 1 FROM photograph AS p "
+            "                WHERE p.checklist_measure_id = e.checklist_measure_id "
+            "                AND p.area_label = e.area_name) "
+            "ORDER BY e.ewi_area_id",
+            (checklist_id,))]
+        if external_without_photo:
+            raise RuleError("Add a photo of each external wall area, with that area picked as "
+                            "the photo's Area. Still to do: "
+                            + ", ".join(external_without_photo) + ".")
         conn.execute(
             "UPDATE house_checklist SET status = 'Submitted' WHERE checklist_id = ?",
             (checklist_id,),

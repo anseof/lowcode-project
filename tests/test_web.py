@@ -10,7 +10,7 @@ import unittest
 from html.parser import HTMLParser
 
 import db
-from tests.support import GOOD_ATTIC, GOOD_CAVITY, DatabaseTestCase
+from tests.support import GOOD_ATTIC, GOOD_CAVITY, GOOD_EWI, DatabaseTestCase
 
 try:
     import flask  # noqa: F401
@@ -266,15 +266,15 @@ class TestWeek6Redesign(WebTestCase):
         self.assertTrue(again.headers["Location"].endswith(f"/checklists/{checklist}"))
 
     def test_other_measures_say_the_next_step(self):
-        # EWI has no area form yet (Phase 3), so it goes back to the checklist.
+        # Internal insulation has no area form yet, so it goes back to the checklist.
         self.as_surveyor()
         checklist = self.start()
-        ewi = self.measure_id(checklist, "External Wall Insulation")
-        response = self.mark(ewi, "Applicable")
+        internal = self.measure_id(checklist, "Internal Wall Insulation")
+        response = self.mark(internal, "Applicable")
         self.assertTrue(response.headers["Location"].endswith(f"/checklists/{checklist}"))
         self.assertIn(b"Next: add at least one photo", self.client.get(response.headers["Location"]).data)
-        self.mark(ewi, "Not Applicable")
-        self.assertIn(b"External Wall Insulation marked Not Applicable",
+        self.mark(internal, "Not Applicable")
+        self.assertIn(b"Internal Wall Insulation marked Not Applicable",
                       self.client.get(f"/checklists/{checklist}").data)
 
     def test_photo_without_area_or_caption_refused_and_file_not_kept(self):
@@ -341,7 +341,9 @@ class TestWeek6Redesign(WebTestCase):
                 self.assertIn(message, response.data)
         self.assertEqual(db.list_attic_areas(attic), [])
         page = self.client.get(f"/measures/{attic}/attic/new").data
-        self.assertIn(b"Area of the attic", page)
+        self.assertIn(b"Area of this attic", page)
+        self.assertIn(b"Only the attic named above", page)
+        self.assertIn(b'placeholder="e.g. Main attic"', page)
         self.assertIn(b"Record each attic as its own area", page, "help line at the top")
 
     def test_status_is_shown_as_text(self):
@@ -371,6 +373,12 @@ class TestWeek6Redesign(WebTestCase):
         pages["checklist with cavity area"] = self.client.get(f"/checklists/{checklist}").data
         pages["add cavity wall area"] = self.client.get(f"/measures/{cavity}/cavity/new").data
         pages["edit cavity wall area"] = self.client.get(f"/cavity/{wall}/edit").data
+        ewi = self.measure_id(checklist, "External Wall Insulation")
+        db.set_applicability(self.surveyor, ewi, "Applicable")
+        external = db.add_ewi_area(self.surveyor, ewi, **GOOD_EWI)
+        pages["checklist with external wall area"] = self.client.get(f"/checklists/{checklist}").data
+        pages["add external wall area"] = self.client.get(f"/measures/{ewi}/ewi/new").data
+        pages["edit external wall area"] = self.client.get(f"/ewi/{external}/edit").data
         return pages
 
     def test_every_field_has_a_label(self):
@@ -407,7 +415,9 @@ class TestCavityJourney(WebTestCase):
         self.assertTrue(response.headers["Location"].endswith(f"/measures/{cavity}/cavity/new"))
         page = self.client.get(response.headers["Location"]).data
         self.assertIn(b"Next: fill in the cavity wall area", page)
-        self.assertIn("Area of cavity wall (m²)".encode(), page)
+        self.assertIn("Area of this cavity wall (m²)".encode(), page)
+        self.assertIn(b"Only the wall named above", page)
+        self.assertIn(b'placeholder="e.g. Front elevation"', page)
         self.assertIn(b"Mechanical fans required?", page)
         self.assertIn(b"Record each wall type as its own area", page, "help line at the top")
 
@@ -460,6 +470,83 @@ class TestCavityJourney(WebTestCase):
         self.as_surveyor()
         self.assertEqual(self.client.get("/cavity/999/edit").status_code, 404)
         self.assertEqual(self.client.post("/cavity/999/delete").status_code, 404)
+
+
+class TestExternalWallJourney(WebTestCase):
+    """Phase 3: the external wall section, through the web pages."""
+
+    FORM = {"area_name": "Front elevation", "external_insulation_m2": "60",
+            "existing_external_wall_finish": "Pebbledash", "other_external_wall_finish": "",
+            "external_core_vents_required": "1"}
+
+    def test_marking_ewi_applicable_opens_the_ewi_form(self):
+        self.as_surveyor()
+        checklist = self.start()
+        ewi = self.measure_id(checklist, "External Wall Insulation")
+        response = self.client.post(f"/measures/{ewi}/applicability",
+                                    data={"applicability": "Applicable"})
+        self.assertTrue(response.headers["Location"].endswith(f"/measures/{ewi}/ewi/new"))
+        page = self.client.get(response.headers["Location"]).data
+        self.assertIn(b"Next: fill in the external wall area", page)
+        self.assertIn("Area of this external wall (m²)".encode(), page)
+        self.assertIn(b"Only the wall named above", page)
+        self.assertIn(b'placeholder="e.g. Front elevation"', page)
+        self.assertIn(b"Pebbledash", page)
+        self.assertIn(b"If Other, describe the finish", page)
+        self.assertIn(b"Core vents required?", page)
+        self.assertIn(b"Record each wall type as its own area", page, "help line at the top")
+
+    def test_add_edit_and_remove_an_ewi_area(self):
+        self.as_surveyor()
+        checklist = self.start()
+        ewi = self.make_ewi_applicable(checklist)
+        response = self.client.post(f"/measures/{ewi}/ewi/new", data=self.FORM)
+        self.assertEqual(response.status_code, 302)
+        [area] = db.list_ewi_areas(ewi)
+        self.assertEqual((area["external_insulation_m2"], area["existing_external_wall_finish"],
+                          area["external_core_vents_required"]), (60, "Pebbledash", 1))
+        page = self.client.get(f"/checklists/{checklist}").data
+        self.assertIn(b"Front elevation", page)
+        self.assertIn("60 m²".encode(), page)
+
+        edit = self.client.get(f"/ewi/{area['ewi_area_id']}/edit").data
+        self.assertIn(b'value="Pebbledash" checked', edit, "the saved finish is ticked again")
+        self.client.post(f"/ewi/{area['ewi_area_id']}/edit",
+                         data={**self.FORM, "existing_external_wall_finish": "Other",
+                               "other_external_wall_finish": "Timber cladding"})
+        self.assertIn(b"Other: Timber cladding", self.client.get(f"/checklists/{checklist}").data)
+
+        self.client.post(f"/ewi/{area['ewi_area_id']}/delete")
+        self.assertEqual(db.list_ewi_areas(ewi), [])
+
+    def test_ewi_form_refuses_bad_answers(self):
+        self.as_surveyor()
+        ewi = self.make_ewi_applicable(self.start())
+        for changes, message in [
+                ({"external_insulation_m2": "60.5"}, b"whole numbers"),
+                ({"external_insulation_m2": "0"}, b"more than 0"),
+                ({"existing_external_wall_finish": "Other"}, b"Describe the wall finish"),
+                ({"existing_external_wall_finish": ""}, b"fill in every required field"),
+                ({"external_core_vents_required": ""}, b"fill in every required field")]:
+            with self.subTest(changes=changes):
+                response = self.client.post(f"/measures/{ewi}/ewi/new",
+                                            data={**self.FORM, **changes})
+                self.assertEqual(response.status_code, 400)
+                self.assertIn(message, response.data)
+        self.assertEqual(db.list_ewi_areas(ewi), [])
+
+    def test_photo_area_list_offers_the_ewi_areas(self):
+        self.as_surveyor()
+        checklist = self.start()
+        ewi = self.make_ewi_applicable(checklist)
+        db.add_ewi_area(self.surveyor, ewi, **GOOD_EWI)
+        page = self.client.get(f"/checklists/{checklist}").data.decode()
+        self.assertIn("<option selected>Front elevation</option>", page)
+
+    def test_missing_ewi_area_is_404(self):
+        self.as_surveyor()
+        self.assertEqual(self.client.get("/ewi/999/edit").status_code, 404)
+        self.assertEqual(self.client.post("/ewi/999/delete").status_code, 404)
 
 
 if __name__ == "__main__":

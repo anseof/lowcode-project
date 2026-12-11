@@ -193,6 +193,8 @@ def show_checklist(checklist_id):
             measure["areas"] = db.list_attic_areas(mid)
         elif measure["measure"] == "Cavity Wall Insulation":
             measure["areas"] = db.list_cwi_areas(mid)
+        elif measure["measure"] == "External Wall Insulation":
+            measure["areas"] = db.list_ewi_areas(mid)
         else:
             measure["areas"] = []
     can_edit = (g.user["user_id"] == checklist["surveyor_id"]
@@ -236,6 +238,11 @@ def set_applicability(measure_id):
         flash("Cavity Wall Insulation marked Applicable. Next: fill in the cavity wall area.",
               "success")
         return redirect(url_for("new_cwi_area", measure_id=measure_id))
+    # And the external wall.
+    if name == "External Wall Insulation" and not db.list_ewi_areas(measure_id):
+        flash("External Wall Insulation marked Applicable. Next: fill in the external wall area.",
+              "success")
+        return redirect(url_for("new_ewi_area", measure_id=measure_id))
     flash(f"{name} marked Applicable. Next: add at least one photo.", "success")
     return back
 
@@ -462,6 +469,95 @@ def delete_cwi_area(area_id):
     return redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
 
 
+# ---------------------------------------------------------------- external wall areas (Phase 3)
+
+def ewi_fields_from_form(form):
+    """Turn the external wall form into db values. Raises ValueError if the area isn't a number."""
+    text = form.get("external_insulation_m2", "").strip()
+    core_vents = form.get("external_core_vents_required")
+    return {
+        "area_name": form.get("area_name", "").strip() or None,
+        # Whole number only (migration 007).
+        "external_insulation_m2": int(text) if text else None,
+        "existing_external_wall_finish": form.get("existing_external_wall_finish") or None,
+        "other_external_wall_finish": form.get("other_external_wall_finish", "").strip() or None,
+        # Yes / No like the attic and cavity: 1 is Yes, 0 is No.
+        "external_core_vents_required": int(core_vents) if core_vents in ("0", "1") else None,
+        "external_insulation_notes": form.get("external_insulation_notes", "").strip() or None,
+    }
+
+
+def save_ewi_area(form, save):
+    """Shared by add and edit. Returns an error message, or None if it saved."""
+    try:
+        save(**ewi_fields_from_form(form))
+    except ValueError:
+        return "Measurements must be whole numbers, for example 60."
+    except db.RuleError as error:
+        return str(error)
+    except sqlite3.IntegrityError as error:
+        return friendly(error)
+    return None
+
+
+def render_ewi_form(measure, area, form, status=200):
+    checklist = db.get_checklist(measure["checklist_id"])  # names the house at the top of the form
+    return render_template("ewi_form.html", form=form, measure=measure, area=area,
+                           checklist=checklist, finishes=db.EWI_FINISHES), status
+
+
+@app.route("/measures/<int:measure_id>/ewi/new", methods=["GET", "POST"])
+@role_required(db.SURVEYOR)
+def new_ewi_area(measure_id):
+    measure = measure_or_404(measure_id)
+    if request.method == "POST":
+        error = save_ewi_area(
+            request.form,
+            lambda **fields: db.add_ewi_area(g.user["user_id"], measure_id, **fields))
+        if error is None:
+            flash("External wall area added. Next: add a photo of that wall, "
+                  "or add another wall area.", "success")
+            return redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
+        flash(error, "error")
+        return render_ewi_form(measure, None, request.form, 400)
+    return render_ewi_form(measure, None, request.form)
+
+
+@app.route("/ewi/<int:area_id>/edit", methods=["GET", "POST"])
+@role_required(db.SURVEYOR)
+def edit_ewi_area(area_id):
+    area = db.get_ewi_area(area_id)
+    if area is None:
+        abort(404)
+    measure = db.get_measure_by_id(area["checklist_measure_id"])
+    if request.method == "POST":
+        error = save_ewi_area(
+            request.form,
+            lambda **fields: db.update_ewi_area(g.user["user_id"], area_id, **fields))
+        if error is None:
+            flash("External wall area saved.", "success")
+            return redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
+        flash(error, "error")
+        return render_ewi_form(measure, area, request.form, 400)
+    form = {k: ("" if v is None else str(v)) for k, v in area.items()}
+    return render_ewi_form(measure, area, form)
+
+
+@app.post("/ewi/<int:area_id>/delete")
+@role_required(db.SURVEYOR)
+def delete_ewi_area(area_id):
+    area = db.get_ewi_area(area_id)
+    if area is None:
+        abort(404)
+    measure = db.get_measure_by_id(area["checklist_measure_id"])
+    try:
+        db.delete_ewi_area(g.user["user_id"], area_id)
+        flash("External wall area removed.", "success")
+    except db.RuleError as error:
+        flash(str(error), "error")
+    return redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
+
+
 # ---------------------------------------------------------------- photos
 
 @app.post("/measures/<int:measure_id>/photos")
@@ -585,8 +681,8 @@ def friendly(error):
         return "An account with that email already exists."
     if "NOT NULL" in text:
         return "Please fill in every required field."
-    if "whole number" in text:  # migrations 005 and 006 write these messages for users
-        return text + "."
+    if "whole number" in text or "Describe the wall finish" in text:
+        return text + "."  # migrations 005, 006 and 007 write these messages for users
     if "CHECK" in text:
         return "One of the values isn't allowed. Measurements can't be negative, and areas must be more than 0 m²."
     return "That couldn't be saved. Please check the form."

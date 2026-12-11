@@ -10,7 +10,7 @@ Run from the top folder of the project:
 import unittest
 
 import db
-from tests.support import GOOD_ATTIC, GOOD_CAVITY, DatabaseTestCase
+from tests.support import GOOD_ATTIC, GOOD_CAVITY, GOOD_EWI, DatabaseTestCase
 
 
 class TestEircodeTidying(unittest.TestCase):
@@ -503,6 +503,151 @@ class TestCavityWallAreas(DatabaseTestCase):
                                   area_label="Front elevation", db_path=self.db_path)
         db.update_cwi_area(self.surveyor, area, db_path=self.db_path,
                            **{**GOOD_CAVITY, "area_name": "Gable wall"})
+        self.assertEqual(db.get_photograph(photo, db_path=self.db_path)["area_label"], "Gable wall")
+
+
+class TestExternalWallAreas(DatabaseTestCase):
+    """Phase 3 (Seona, 10 Dec): the external wall follows the attic and cavity rules 5, 6 and 10."""
+
+    def ewi_ready(self):
+        """EWI Applicable; every other measure Not Applicable."""
+        checklist = self.start()
+        for measure in db.list_measures(checklist, db_path=self.db_path):
+            value = ("Applicable" if measure["measure"] == "External Wall Insulation"
+                     else "Not Applicable")
+            db.set_applicability(self.surveyor, measure["checklist_measure_id"], value,
+                                 db_path=self.db_path)
+        return checklist, self.measure_id(checklist, "External Wall Insulation")
+
+    # Rule 6
+    def test_ewi_area_refused_when_not_applicable(self):
+        ewi = self.measure_id(self.start(), "External Wall Insulation")
+        with self.assertRaises(db.RuleError) as caught:
+            db.add_ewi_area(self.surveyor, ewi, db_path=self.db_path, **GOOD_EWI)
+        self.assertIn("Mark External Wall Insulation as Applicable", str(caught.exception))
+
+    def test_ewi_area_refused_under_another_measure(self):
+        cavity = self.make_cavity_applicable(self.start())
+        with self.assertRaises(db.RuleError) as caught:
+            db.add_ewi_area(self.surveyor, cavity, db_path=self.db_path, **GOOD_EWI)
+        self.assertIn("only be added under External Wall Insulation", str(caught.exception))
+
+    def test_several_ewi_areas_added_updated_and_deleted(self):
+        ewi = self.make_ewi_applicable(self.start())
+        front = db.add_ewi_area(self.surveyor, ewi, db_path=self.db_path, **GOOD_EWI)
+        db.add_ewi_area(self.surveyor, ewi, db_path=self.db_path,
+                        **{**GOOD_EWI, "area_name": "Rear extension",
+                           "existing_external_wall_finish": "Render"})
+        self.assertEqual(len(db.list_ewi_areas(ewi, db_path=self.db_path)), 2)
+        db.update_ewi_area(self.surveyor, front, db_path=self.db_path,
+                           **{**GOOD_EWI, "external_insulation_m2": 72,
+                              "external_core_vents_required": 0})
+        saved = db.get_ewi_area(front, db_path=self.db_path)
+        self.assertEqual((saved["external_insulation_m2"], saved["external_core_vents_required"]),
+                         (72, 0))
+        self.assertTrue(db.delete_ewi_area(self.surveyor, front, db_path=self.db_path))
+        self.assertEqual(len(db.list_ewi_areas(ewi, db_path=self.db_path)), 1)
+
+    def test_other_finish_needs_a_description(self):
+        ewi = self.make_ewi_applicable(self.start())
+        for blank in (None, "", "   "):
+            with self.subTest(blank=blank):
+                with self.assertRaises(db.RuleError) as caught:
+                    db.add_ewi_area(self.surveyor, ewi, db_path=self.db_path,
+                                    **{**GOOD_EWI, "existing_external_wall_finish": "Other",
+                                       "other_external_wall_finish": blank})
+                self.assertIn("Describe the wall finish", str(caught.exception))
+        area = db.add_ewi_area(self.surveyor, ewi, db_path=self.db_path,
+                               **{**GOOD_EWI, "existing_external_wall_finish": "Other",
+                                  "other_external_wall_finish": "Timber cladding"})
+        self.assertEqual(db.get_ewi_area(area, db_path=self.db_path)["other_external_wall_finish"],
+                         "Timber cladding")
+
+    def test_description_dropped_when_finish_is_not_other(self):
+        ewi = self.make_ewi_applicable(self.start())
+        area = db.add_ewi_area(self.surveyor, ewi, db_path=self.db_path,
+                               **{**GOOD_EWI, "existing_external_wall_finish": "Other",
+                                  "other_external_wall_finish": "Timber cladding"})
+        db.update_ewi_area(self.surveyor, area, db_path=self.db_path,
+                           **{**GOOD_EWI, "other_external_wall_finish": "Timber cladding"})
+        saved = db.get_ewi_area(area, db_path=self.db_path)
+        self.assertEqual((saved["existing_external_wall_finish"],
+                          saved["other_external_wall_finish"]), ("Pebbledash", None))
+
+    def test_cannot_mark_not_applicable_while_ewi_areas_exist(self):
+        ewi = self.make_ewi_applicable(self.start())
+        db.add_ewi_area(self.surveyor, ewi, db_path=self.db_path, **GOOD_EWI)
+        with self.assertRaises(db.RuleError):
+            db.set_applicability(self.surveyor, ewi, "Not Applicable", db_path=self.db_path)
+
+    def test_long_ewi_text_refused(self):
+        ewi = self.make_ewi_applicable(self.start())
+        with self.assertRaises(db.RuleError) as caught:
+            db.add_ewi_area(self.surveyor, ewi, db_path=self.db_path,
+                            **{**GOOD_EWI, "external_insulation_notes": "x" * 1001})
+        self.assertIn("Notes must be 1000 characters or fewer", str(caught.exception))
+        with self.assertRaises(db.RuleError) as caught:
+            db.add_ewi_area(self.surveyor, ewi, db_path=self.db_path,
+                            **{**GOOD_EWI, "existing_external_wall_finish": "Other",
+                               "other_external_wall_finish": "x" * 101})
+        self.assertIn("Other wall finish must be 100 characters or fewer", str(caught.exception))
+
+    def test_submitted_ewi_area_cannot_be_changed(self):
+        checklist, ewi = self.ewi_ready()
+        area = db.add_ewi_area(self.surveyor, ewi, db_path=self.db_path, **GOOD_EWI)
+        db.add_photograph(self.surveyor, ewi, "photos/front.jpg", area_label="Front elevation",
+                          db_path=self.db_path)
+        db.submit_checklist(self.surveyor, checklist, db_path=self.db_path)
+        with self.assertRaises(db.RuleError):
+            db.update_ewi_area(self.surveyor, area, db_path=self.db_path, **GOOD_EWI)
+
+    # Rule 5
+    def test_submit_refused_when_applicable_ewi_has_no_area(self):
+        checklist, ewi = self.ewi_ready()
+        db.add_photograph(self.surveyor, ewi, "photos/wall.jpg", photo_caption="Front wall",
+                          db_path=self.db_path)
+        with self.assertRaises(db.RuleError) as caught:
+            db.submit_checklist(self.surveyor, checklist, db_path=self.db_path)
+        self.assertIn("Add at least one external wall area", str(caught.exception))
+        self.assertEqual(db.get_checklist(checklist, db_path=self.db_path)["status"], "Draft")
+
+    def test_every_ewi_area_needs_its_own_photo(self):
+        checklist, ewi = self.ewi_ready()
+        for name in ("Front elevation", "Rear extension"):
+            db.add_ewi_area(self.surveyor, ewi, db_path=self.db_path,
+                            **{**GOOD_EWI, "area_name": name})
+        with self.assertRaises(db.RuleError) as caught:
+            db.submit_checklist(self.surveyor, checklist, db_path=self.db_path)
+        self.assertIn("each external wall area", str(caught.exception))
+        self.assertIn("Still to do: Front elevation, Rear extension.", str(caught.exception))
+        db.add_photograph(self.surveyor, ewi, "photos/front.jpg", area_label="Front elevation",
+                          db_path=self.db_path)
+        with self.assertRaises(db.RuleError) as caught:
+            db.submit_checklist(self.surveyor, checklist, db_path=self.db_path)
+        self.assertIn("Still to do: Rear extension.", str(caught.exception))
+        db.add_photograph(self.surveyor, ewi, "photos/rear.jpg", area_label="Rear extension",
+                          db_path=self.db_path)
+        self.assertTrue(db.submit_checklist(self.surveyor, checklist, db_path=self.db_path))
+
+    # Rule 10
+    def test_ewi_area_with_photos_cannot_be_removed(self):
+        ewi = self.make_ewi_applicable(self.start())
+        area = db.add_ewi_area(self.surveyor, ewi, db_path=self.db_path, **GOOD_EWI)
+        photo = db.add_photograph(self.surveyor, ewi, "photos/front.jpg",
+                                  area_label="Front elevation", db_path=self.db_path)
+        with self.assertRaises(db.RuleError) as caught:
+            db.delete_ewi_area(self.surveyor, area, db_path=self.db_path)
+        self.assertIn("Delete the photos of Front elevation first", str(caught.exception))
+        db.delete_photograph(self.surveyor, photo, db_path=self.db_path)
+        self.assertTrue(db.delete_ewi_area(self.surveyor, area, db_path=self.db_path))
+
+    def test_renaming_an_ewi_area_renames_its_photos(self):
+        ewi = self.make_ewi_applicable(self.start())
+        area = db.add_ewi_area(self.surveyor, ewi, db_path=self.db_path, **GOOD_EWI)
+        photo = db.add_photograph(self.surveyor, ewi, "photos/front.jpg",
+                                  area_label="Front elevation", db_path=self.db_path)
+        db.update_ewi_area(self.surveyor, area, db_path=self.db_path,
+                           **{**GOOD_EWI, "area_name": "Gable wall"})
         self.assertEqual(db.get_photograph(photo, db_path=self.db_path)["area_label"], "Gable wall")
 
 

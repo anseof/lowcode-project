@@ -12,7 +12,7 @@ import sqlite3
 import unittest
 
 import db
-from tests.support import GOOD_ATTIC, GOOD_CAVITY, DatabaseTestCase
+from tests.support import GOOD_ATTIC, GOOD_CAVITY, GOOD_EWI, DatabaseTestCase
 
 
 class TestUniqueRules(DatabaseTestCase):
@@ -191,6 +191,59 @@ class TestCheckRules(DatabaseTestCase):
             db.add_cwi_area(self.surveyor, cavity, db_path=self.db_path,
                             **{**GOOD_CAVITY, "cavity_core_vents_required": value})
 
+    def test_ewi_area_is_whole_number_more_than_0(self):
+        # Migration 007 (Seona, 10 Dec): whole m², more than 0, like the cavity wall.
+        ewi = self.make_ewi_applicable(self.start())
+        for value in (0, -5, 60.5):
+            with self.subTest(value=value):
+                with self.assertRaises(sqlite3.IntegrityError) as caught:
+                    db.add_ewi_area(self.surveyor, ewi, db_path=self.db_path,
+                                    **{**GOOD_EWI, "external_insulation_m2": value})
+                self.assertIn("Area of external wall must be a whole number", str(caught.exception))
+        area = db.add_ewi_area(self.surveyor, ewi, db_path=self.db_path,
+                               **{**GOOD_EWI, "external_insulation_m2": 1})
+        with self.assertRaises(sqlite3.IntegrityError):
+            db.update_ewi_area(self.surveyor, area, db_path=self.db_path,
+                               **{**GOOD_EWI, "external_insulation_m2": 0})
+
+    def test_ewi_finish_must_be_one_of_the_list(self):
+        ewi = self.make_ewi_applicable(self.start())
+        for value in ("Pebble dash", "pebbledash", "Timber", ""):
+            with self.subTest(value=value):
+                with self.assertRaises(sqlite3.IntegrityError) as caught:
+                    db.add_ewi_area(self.surveyor, ewi, db_path=self.db_path,
+                                    **{**GOOD_EWI, "existing_external_wall_finish": value})
+                self.assertIn("CHECK", str(caught.exception))
+        for value in db.EWI_FINISHES:
+            db.add_ewi_area(self.surveyor, ewi, db_path=self.db_path,
+                            **{**GOOD_EWI, "existing_external_wall_finish": value,
+                               "other_external_wall_finish": "Timber cladding"})
+
+    def test_other_finish_without_description_refused_by_database(self):
+        # The database refuses it too, not only db.py (migration 007).
+        ewi = self.make_ewi_applicable(self.start())
+        for blank in (None, "", "  "):
+            with self.subTest(blank=blank):
+                with closing_conn(self) as conn, self.assertRaises(sqlite3.IntegrityError) as caught:
+                    conn.execute(
+                        "INSERT INTO ewi_area (checklist_measure_id, area_name, external_insulation_m2, "
+                        "existing_external_wall_finish, other_external_wall_finish, "
+                        "external_core_vents_required) VALUES (?, 'Front elevation', 60, 'Other', ?, 1)",
+                        (ewi, blank))
+                self.assertIn("Describe the wall finish when you pick Other", str(caught.exception))
+
+    def test_ewi_core_vents_is_yes_or_no(self):
+        ewi = self.make_ewi_applicable(self.start())
+        for value in (2, -1, "Yes", "N/A"):
+            with self.subTest(value=value):
+                with self.assertRaises(sqlite3.IntegrityError) as caught:
+                    db.add_ewi_area(self.surveyor, ewi, db_path=self.db_path,
+                                    **{**GOOD_EWI, "external_core_vents_required": value})
+                self.assertIn("CHECK", str(caught.exception))
+        for value in (0, 1):
+            db.add_ewi_area(self.surveyor, ewi, db_path=self.db_path,
+                            **{**GOOD_EWI, "external_core_vents_required": value})
+
     def test_archived_flag_only_zero_or_one(self):
         self.assert_check_fails("UPDATE scheme_property SET is_archived = 2")
 
@@ -240,6 +293,18 @@ class TestNotNullRules(DatabaseTestCase):
         # Notes are optional.
         db.add_cwi_area(self.surveyor, cavity, db_path=self.db_path, **GOOD_CAVITY)
 
+    def test_missing_ewi_required_field_rejected(self):
+        ewi = self.make_ewi_applicable(self.start())
+        for field in ("area_name", "external_insulation_m2", "existing_external_wall_finish",
+                      "external_core_vents_required"):
+            with self.subTest(field=field):
+                with self.assertRaises(sqlite3.IntegrityError) as caught:
+                    db.add_ewi_area(self.surveyor, ewi, db_path=self.db_path,
+                                    **{**GOOD_EWI, field: None})
+                self.assertIn("NOT NULL", str(caught.exception))
+        # Notes and the Other description (when the finish isn't Other) are optional.
+        db.add_ewi_area(self.surveyor, ewi, db_path=self.db_path, **GOOD_EWI)
+
     def test_optional_attic_fields_can_be_left_empty(self):
         checklist = self.start()
         attic = self.make_attic_applicable(checklist)
@@ -277,6 +342,14 @@ class TestForeignKeys(DatabaseTestCase):
                 "INSERT INTO cwi_area (checklist_measure_id, area_name, cavity_insulation_m2, "
                 "cavity_depth_mm, cavity_core_vents_required, cavity_vent_covers_required, "
                 "cavity_mechanical_fans_required) VALUES (999, 'Front elevation', 35, 50, 1, 0, 0)")
+        self.assertIn("FOREIGN KEY", str(caught.exception))
+
+    def test_ewi_area_for_missing_measure_rejected(self):
+        with closing_conn(self) as conn, self.assertRaises(sqlite3.IntegrityError) as caught:
+            conn.execute(
+                "INSERT INTO ewi_area (checklist_measure_id, area_name, external_insulation_m2, "
+                "existing_external_wall_finish, external_core_vents_required) "
+                "VALUES (999, 'Front elevation', 60, 'Render', 1)")
         self.assertIn("FOREIGN KEY", str(caught.exception))
 
     def test_photo_for_missing_measure_rejected(self):
@@ -344,6 +417,9 @@ class TestNotFound(DatabaseTestCase):
         self.assertIsNone(db.get_cwi_area(999, db_path=self.db_path))
         self.assertFalse(db.update_cwi_area(self.surveyor, 999, db_path=self.db_path, **GOOD_CAVITY))
         self.assertFalse(db.delete_cwi_area(self.surveyor, 999, db_path=self.db_path))
+        self.assertIsNone(db.get_ewi_area(999, db_path=self.db_path))
+        self.assertFalse(db.update_ewi_area(self.surveyor, 999, db_path=self.db_path, **GOOD_EWI))
+        self.assertFalse(db.delete_ewi_area(self.surveyor, 999, db_path=self.db_path))
 
 
 # One fixed UPDATE per limited column (schema/004_length_limits.sql).
@@ -357,6 +433,8 @@ UPDATE_SQL = {
     "area_name": "UPDATE attic_insulation_area SET area_name = ?",
     "attic_notes": "UPDATE attic_insulation_area SET attic_notes = ?",
     "cavity_notes": "UPDATE cwi_area SET cavity_notes = ?",
+    "other_external_wall_finish": "UPDATE ewi_area SET other_external_wall_finish = ?",
+    "external_insulation_notes": "UPDATE ewi_area SET external_insulation_notes = ?",
     "area_label": "UPDATE photograph SET area_label = ?",
     "photo_caption": "UPDATE photograph SET photo_caption = ?",
 }
@@ -375,6 +453,15 @@ class TestLengthLimitsInDatabase(DatabaseTestCase):
         db.add_photograph(self.surveyor, attic, "photos/HC-0001/1/attic-1.jpg", photo_caption="Test photo", db_path=self.db_path)
         cavity = self.make_cavity_applicable(checklist)
         db.add_cwi_area(self.surveyor, cavity, db_path=self.db_path, **GOOD_CAVITY)
+        ewi = self.make_ewi_applicable(checklist)
+        db.add_ewi_area(self.surveyor, ewi, db_path=self.db_path,
+                        **{**GOOD_EWI, "existing_external_wall_finish": "Other",
+                           "other_external_wall_finish": "Timber cladding"})
+
+    def test_ewi_area_name_limit_in_database(self):
+        with closing_conn(self) as conn, self.assertRaises(sqlite3.IntegrityError) as caught:
+            conn.execute("UPDATE ewi_area SET area_name = ?", ("x" * 101,))
+        self.assertIn("Area name must be 100 characters or fewer", str(caught.exception))
 
     def test_cavity_area_name_limit_in_database(self):
         # area_name is in UPDATE_SQL once (attic), so the cavity table gets its own check.

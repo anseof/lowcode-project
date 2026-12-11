@@ -325,7 +325,34 @@ This log is a graded part of CA2. It feeds the AI Fluency declaration (Delegatio
 - **Why:** I changed the Yes / No / N/A answers to Yes / No to match the attic, and asked for a help line explaining why areas are recorded.
 - **What I checked:** ran migration 006 on my app.db; ran the tests on my computer (161 OK); tried the cavity form in the app; checked the help text contrast (10.34).
 - **Decisions the AI made that I did not specify:** the example area name "Front elevation"; the rule hints "Whole number, more than 0." and "Whole number, 0 or more."; marking cavity Applicable opens its form straight away, like attic; the database rules are CHECKs in the new table plus triggers for readable messages.
-- **Commit:** (filled in after the commit)
+- **Commit:** 4169878 "Add Cavity Wall Insulation section and AI log Entry 14"
+
+---
+
+### Entry 15: Add the External Wall Insulation section (Phase 2)
+
+- **Date:** 2026-12-10
+- **Tool:** Claude (Opus 5.5)
+- **Task (why I used AI here):** building the external wall section the same way as cavity (database migration, form, rules, tests). I agreed the questions, the number rule and the submit rules first.
+- **Prompt (verbatim):**
+
+  ```text
+  Build the External Wall Insulation section the same way as the cavity section.
+  Each external wall area has: area name, "Area of external wall (m²)", existing wall finish (Pebbledash, Render, Brick, Stone or Other), a description if Other, core vents required Yes/No stored as 1/0, and optional notes.
+  Area is a whole number, more than 0, in a new migration 007 with readable messages like 006.
+  Same three rules as attic and cavity: Applicable EWI needs at least one area to submit, every area needs its own photo, and an area with photos can't be removed.
+  Use the cavity help line at the top of the form. Don't change the EWI approval webhook.
+  Update the checklist page, docs/data-model.md and add tests.
+
+  i think for all areas (attic, cavity etc) when the prompt text is given, we should add e.g. in front of it. and when we say something like this "Area of external wall (m²)" we should make it clear that we only mean for the wall or attic area that is mentioned above
+  ```
+
+- **What it produced:** migration 007 (new `ewi_area` table), external wall functions in `db.py`, external wall pages in `app.py`, new `templates/ewi_form.html`, external wall areas on the checklist page, `data-model.md` updated, 24 new tests (185 in total). After my second prompt: "e.g." in the example area names and "Area of this attic / cavity wall / external wall (m²)" labels with "Only the ... named above" hints on all three forms.
+- **Decision:** Modified
+- **Why:** I asked for "e.g." on the example names and for the area labels to make clear they mean only the area named above.
+- **What I checked:** ran migration 007 on my app.db; ran the tests on my computer (185 OK); tried the external wall form in the app; checked the new labels and "e.g." text on 11 Dec.
+- **Decisions the AI made that I did not specify:** if Other is changed to another finish, the Other description is thrown away; the finish is a set of radio buttons; the example area name "Front elevation"; the database rules are CHECKs in the new table plus triggers for readable messages.
+- **Commit:** [fill in after commit]
 
 ---
 

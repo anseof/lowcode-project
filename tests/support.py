@@ -49,6 +49,14 @@ GOOD_CAVITY = {
     "cavity_mechanical_fans_required": 0,
 }
 
+# Phase 3: one external wall area. Core vents is 1/0 like the attic and cavity.
+GOOD_EWI = {
+    "area_name": "Front elevation",
+    "external_insulation_m2": 60,
+    "existing_external_wall_finish": "Pebbledash",
+    "external_core_vents_required": 1,
+}
+
 
 class DatabaseTestCase(unittest.TestCase):
     """Gives every test one surveyor, one project manager and one property at Pre Works."""
@@ -86,6 +94,11 @@ class DatabaseTestCase(unittest.TestCase):
         cavity = self.measure_id(checklist_id, "Cavity Wall Insulation")
         db.set_applicability(self.surveyor, cavity, "Applicable", db_path=self.db_path)
         return cavity
+
+    def make_ewi_applicable(self, checklist_id):
+        ewi = self.measure_id(checklist_id, "External Wall Insulation")
+        db.set_applicability(self.surveyor, ewi, "Applicable", db_path=self.db_path)
+        return ewi
 
     def ready_to_submit(self):
         """A checklist with attic Applicable (one area, one photo) and the rest Not Applicable."""

@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% import "_ui.html" as ui %}
+{% block title %}External wall area{% endblock %}
+{% block content %}
+<p class="mb-4"><a class="{{ ui.link }}" href="{{ url_for('show_checklist', checklist_id=measure.checklist_id) }}">← Back to the checklist</a></p>
+<section class="{{ ui.card }}">
+  <p class="text-sm font-medium text-slate-700">{{ checklist.property_reference }} · {{ checklist.inspection_type }} checklist</p>
+  <p class="text-sm text-slate-700">{{ checklist.address }}</p>
+  <h1 class="{{ ui.h2 }} mt-2">{{ 'Edit' if area else 'Add' }} external wall area</h1>
+  <p class="{{ ui.help }}">{{ ui.area_help["External Wall Insulation"] }}</p>
+
+  <form method="post" class="mt-6 space-y-5">
+    <div>
+      <label for="area_name" class="{{ ui.label }}">Area name</label>
+      <input id="area_name" name="area_name" maxlength="100" value="{{ form.area_name or '' }}" placeholder="e.g. Front elevation" required class="{{ ui.input }}">
+    </div>
+
+    <div>
+      <label for="external_insulation_m2" class="{{ ui.label }}">Area of this external wall (m²)</label>
+      <input id="external_insulation_m2" name="external_insulation_m2" type="number" step="1" min="1" inputmode="numeric" value="{{ form.external_insulation_m2 or '' }}" required aria-describedby="area-rule" class="{{ ui.input }} sm:max-w-xs">
+      <p id="area-rule" class="{{ ui.help }}">Only the wall named above. Whole number, more than 0.</p>
+    </div>
+
+    <fieldset>
+      <legend class="{{ ui.label }}">Existing wall finish</legend>
+      <div class="mt-1 grid grid-cols-2 gap-3 sm:grid-cols-5">
+        {% for finish in finishes %}
+        <label class="flex cursor-pointer items-center gap-2 rounded-md border border-slate-500 bg-white px-4 py-2 has-[:checked]:border-2 has-[:checked]:border-slate-900 has-[:checked]:font-semibold">
+          <input type="radio" name="existing_external_wall_finish" value="{{ finish }}" {% if form.existing_external_wall_finish == finish %}checked{% endif %} {% if loop.first %}required{% endif %} class="size-5 {{ ui.focus }}"> {{ finish }}</label>
+        {% endfor %}
+      </div>
+    </fieldset>
+
+    <div>
+      <label for="other_external_wall_finish" class="{{ ui.label }}">If Other, describe the finish</label>
+      <input id="other_external_wall_finish" name="other_external_wall_finish" maxlength="100" value="{{ form.other_external_wall_finish or '' }}" aria-describedby="other-rule" class="{{ ui.input }}">
+      <p id="other-rule" class="{{ ui.help }}">Only needed when you pick Other.</p>
+    </div>
+
+    <fieldset>
+      <legend class="{{ ui.label }}">Core vents required?</legend>
+      <div class="mt-1 flex gap-3 sm:max-w-xs">
+        <label class="flex flex-1 cursor-pointer items-center gap-2 rounded-md border border-slate-500 bg-white px-4 py-2 has-[:checked]:border-2 has-[:checked]:border-slate-900 has-[:checked]:font-semibold">
+          <input type="radio" name="external_core_vents_required" value="1" {% if form.external_core_vents_required == '1' %}checked{% endif %} required class="size-5 {{ ui.focus }}"> Yes</label>
+        <label class="flex flex-1 cursor-pointer items-center gap-2 rounded-md border border-slate-500 bg-white px-4 py-2 has-[:checked]:border-2 has-[:checked]:border-slate-900 has-[:checked]:font-semibold">
+          <input type="radio" name="external_core_vents_required" value="0" {% if form.external_core_vents_required == '0' %}checked{% endif %} class="size-5 {{ ui.focus }}"> No</label>
+      </div>
+    </fieldset>
+
+    <div>
+      <label for="external_insulation_notes" class="{{ ui.label }}">Notes (optional)</label>
+      <textarea id="external_insulation_notes" name="external_insulation_notes" maxlength="1000" rows="3" class="{{ ui.input }}">{{ form.external_insulation_notes or '' }}</textarea>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-4 pt-2">
+      <button type="submit" class="{{ ui.primary }}">Save external wall area</button>
+      <a class="{{ ui.link }}" href="{{ url_for('show_checklist', checklist_id=measure.checklist_id) }}">Cancel</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

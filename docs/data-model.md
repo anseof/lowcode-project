@@ -94,7 +94,7 @@ Table-level rule: UNIQUE (checklist_id, measure). All four rows are created auto
 | attic_area_id | INTEGER | yes | PRIMARY KEY | 1 |
 | checklist_measure_id | INTEGER | yes | NOT NULL, FOREIGN KEY to Checklist Measure | 1 |
 | area_name | TEXT | yes | NOT NULL | Main attic |
-| attic_insulation_m2 | REAL | yes | NOT NULL, CHECK > 0; whole number, 10 or more (005). Shown as "Area of the attic (m²)" | 48 |
+| attic_insulation_m2 | REAL | yes | NOT NULL, CHECK > 0; whole number, 10 or more (005). Shown as "Area of this attic (m²)" | 48 |
 | existing_attic_depth_mm | INTEGER | yes | NOT NULL, CHECK >= 0; whole number (005) | 100 |
 | roof_vents_required | INTEGER | yes | NOT NULL, CHECK 0 or 1 (No/Yes) | 1 |
 | soffit_vents_required | INTEGER | yes | NOT NULL, CHECK 0 or 1 | 0 |
@@ -115,7 +115,7 @@ Table-level rule: UNIQUE (checklist_id, measure). All four rows are created auto
 | photo_caption | TEXT | no | Area or caption is required (rule 9) | Existing insulation depth |
 | uploaded_at | TEXT | yes | NOT NULL, ISO timestamp set automatically | 2026-11-11T10:42:00Z |
 
-Photos link to the measure, not to a single area. A photo names its area through `area_label`. Since Week 6, every attic area needs at least one photo labelled with its name before submit (rule 5). Cavity wall areas follow the same rule.
+Photos link to the measure, not to a single area. A photo names its area through `area_label`. Since Week 6, every attic area needs at least one photo labelled with its name before submit (rule 5). Cavity wall and external wall areas follow the same rule.
 
 ### CWI Area (Phase 2, same pattern as attic; table `cwi_area`, migration 006)
 
@@ -124,7 +124,7 @@ Photos link to the measure, not to a single area. A photo names its area through
 | cwi_area_id | INTEGER | yes | PRIMARY KEY | 1 |
 | checklist_measure_id | INTEGER | yes | NOT NULL, FOREIGN KEY to Checklist Measure (RESTRICT) | 2 |
 | area_name | TEXT | yes | NOT NULL, 100 characters or fewer | Front elevation |
-| cavity_insulation_m2 | INTEGER | yes | NOT NULL, whole number, more than 0. Shown as "Area of cavity wall (m²)" | 35 |
+| cavity_insulation_m2 | INTEGER | yes | NOT NULL, whole number, more than 0. Shown as "Area of this cavity wall (m²)" | 35 |
 | cavity_depth_mm | INTEGER | yes | NOT NULL, whole number, 0 or more | 50 |
 | cavity_core_vents_required | INTEGER | yes | NOT NULL, CHECK 0 or 1 (No/Yes) | 1 |
 | cavity_vent_covers_required | INTEGER | yes | NOT NULL, CHECK 0 or 1 | 0 |
@@ -133,9 +133,20 @@ Photos link to the measure, not to a single area. A photo names its area through
 
 The three questions are Yes or No, stored as 1 or 0 like the attic's (the paper form also has N/A, but I kept it the same as attic). Because this is a new table, the rules are CHECKs in the table itself; triggers repeat the number and length rules with messages a surveyor can read.
 
-### EWI Area (Phase 3)
+### EWI Area (Phase 3, same pattern as cavity; table `ewi_area`, migration 007)
 
-`ewi_area_id` PK · `checklist_measure_id` FK NOT NULL · `area_name` NOT NULL · `external_insulation_m2` REAL NOT NULL > 0 · `existing_external_wall_finish` TEXT NOT NULL, CHECK one of: Pebbledash, Render, Brick, Stone, Other · `other_external_wall_finish` TEXT, required when finish is Other (CHECK) · `external_core_vents_required` INTEGER NOT NULL 0/1 · `external_insulation_notes` TEXT
+| Field | Type | Required? | Rules (constraints) | Example |
+|---|---|---|---|---|
+| ewi_area_id | INTEGER | yes | PRIMARY KEY | 1 |
+| checklist_measure_id | INTEGER | yes | NOT NULL, FOREIGN KEY to Checklist Measure (RESTRICT) | 3 |
+| area_name | TEXT | yes | NOT NULL, 100 characters or fewer | Front elevation |
+| external_insulation_m2 | INTEGER | yes | NOT NULL, whole number, more than 0. Shown as "Area of this external wall (m²)" | 60 |
+| existing_external_wall_finish | TEXT | yes | NOT NULL, CHECK one of: Pebbledash, Render, Brick, Stone, Other | Pebbledash |
+| other_external_wall_finish | TEXT | when finish is Other | CHECK: required when the finish is Other; 100 characters or fewer. Cleared if the finish is changed away from Other | Timber cladding |
+| external_core_vents_required | INTEGER | yes | NOT NULL, CHECK 0 or 1 (No/Yes) | 1 |
+| external_insulation_notes | TEXT | no | 1000 characters or fewer | Satellite dish on gable |
+
+Core vents is Yes or No, stored as 1 or 0 like the attic and cavity. This is a new table, separate from `ewi_approval` (migration 002, the CA1 webhook), which is unchanged.
 
 ### Internal Insulation Area (Phase 3)
 
@@ -147,12 +158,12 @@ The three questions are Yes or No, stored as 1 or 0 like the attic's (the paper 
 2. Only a Project Manager can add a property or move its stage on.
 3. Only a Surveyor can start, edit and submit a checklist, and only while it is Draft or Returned.
 4. A checklist can be saved as Draft with sections incomplete.
-5. **Submit** (Draft or Returned to Submitted) is refused unless every measure is marked Applicable or Not Applicable, every Applicable measure has at least one photograph, an Applicable Attic Insulation or Cavity Wall Insulation has at least one area, and every attic and cavity wall area has at least one photo labelled with its name (the attic checks were added during Week 6, cavity on 10 Dec; EWI and internal get the same checks when their area tables are built). While a checklist is Draft or Returned, the surveyor can delete a wrong photo.
-6. Areas can only be added under a measure that is Applicable, and only of the matching type (attic areas under Attic Insulation, cavity wall areas under Cavity Wall Insulation).
+5. **Submit** (Draft or Returned to Submitted) is refused unless every measure is marked Applicable or Not Applicable, every Applicable measure has at least one photograph, an Applicable Attic Insulation, Cavity Wall Insulation or External Wall Insulation has at least one area, and every attic, cavity wall and external wall area has at least one photo labelled with its name (the attic checks were added during Week 6, cavity and external wall on 10 Dec; internal gets the same checks when its area table is built). While a checklist is Draft or Returned, the surveyor can delete a wrong photo.
+6. Areas can only be added under a measure that is Applicable, and only of the matching type (attic areas under Attic Insulation, cavity wall areas under Cavity Wall Insulation, external wall areas under External Wall Insulation).
 7. Only a Project Manager can **Approve** or **Return** a Submitted checklist. Returning needs a comment. A Returned checklist goes back to the surveyor to fix and resubmit, not a new checklist.
 8. An Approved checklist cannot be edited.
 9. Every photo needs an Area or a Caption (or both), so it says what it shows. A photo with both blank is refused (added in the Week 6 redesign).
-10. An attic or cavity wall area can't be removed while any photo is labelled with its name: delete those photos first. Renaming an area renames the label on its photos too (added after testing the Week 6 redesign).
+10. An attic, cavity wall or external wall area can't be removed while any photo is labelled with its name: delete those photos first. Renaming an area renames the label on its photos too (added after testing the Week 6 redesign).
 
 ## Relationships
 
@@ -258,6 +269,12 @@ erDiagram
     EWI_AREA {
         int ewi_area_id PK
         int checklist_measure_id FK
+        text area_name
+        int external_insulation_m2
+        text existing_external_wall_finish
+        text other_external_wall_finish
+        int external_core_vents_required
+        text external_insulation_notes
     }
     INTERNAL_INSULATION_AREA {
         int internal_area_id PK
@@ -307,6 +324,8 @@ Page 2 of the ERD ("wider scope"): General Checklist, Heat Pump, Rooms, Radiator
 | 2026-12-10 | Attic area, sloping ceiling and flat roof areas are whole m², and the attic area must be 10 m² or more; depth is whole mm (migration 005, triggers). Labels now say "Area" not "insulation" | Re-scoring the Week 6 redesign: the form said "Attic insulation (m²)" when it's the area of the attic being measured, and allowed decimals and tiny areas that aren't real on site |
 | 2026-12-09 | Submit now needs a photo of every attic area, matched by the photo's Area (rule 5) | Testing the Week 6 redesign: an extension is really another attic, so one photo for the whole attic measure wasn't enough evidence |
 | 2026-12-09 | An area can't be removed while photos are labelled with it, and renaming an area updates its photos' labels (rule 10) | Testing the Week 6 redesign: I removed an extension and its photo stayed, labelled with an area that no longer existed |
+| 2026-12-10 | Area labels on the attic, cavity and external wall forms now say "this" ("Area of this attic (m²)" and so on), with "Only the attic/wall named above" in the hint, and the example area names start with "e.g." | Trying the external wall form: the label could be read as the whole house's wall or attic, and the grey example looked like a value already filled in |
+| 2026-12-10 | Added the External Wall Insulation section (migration 007): area name, "Area of external wall (m²)" (whole number, more than 0), existing wall finish (Pebbledash, Render, Brick, Stone or Other, with a description for Other), core vents as Yes or No, and notes. Same rules as attic and cavity: at least one area when Applicable, a photo of each area, no removing an area with photos | Phase 3 of the build order. The questions come from the paper survey form, as planned in this file |
 | 2026-12-10 | Added the Cavity Wall Insulation section (migration 006): area name, "Area of cavity wall (m²)" (whole number, more than 0), cavity depth (whole mm, 0 allowed), core vents / vent covers / mechanical fans as Yes or No, and notes. Same rules as attic: at least one area when Applicable, a photo of each area, no removing an area with photos | Phase 2 of the build order. The questions come from the paper survey form. The paper also has N/A on the Yes/No questions, but I kept Yes/No to match the attic |
 | 2026-12-09 | Every photo needs an Area or a Caption (rule 9) | My Week 6 review: with both left blank, a photo has nothing under it to say what it shows |
 

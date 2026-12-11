@@ -12,14 +12,14 @@
   <form method="post" class="mt-6 space-y-5">
     <div>
       <label for="area_name" class="{{ ui.label }}">Area name</label>
-      <input id="area_name" name="area_name" maxlength="100" value="{{ form.area_name or '' }}" placeholder="Main attic" required class="{{ ui.input }}">
+      <input id="area_name" name="area_name" maxlength="100" value="{{ form.area_name or '' }}" placeholder="e.g. Main attic" required class="{{ ui.input }}">
     </div>
 
     <div class="grid gap-4 sm:grid-cols-2">
       <div>
-        <label for="attic_insulation_m2" class="{{ ui.label }}">Area of the attic (m²)</label>
+        <label for="attic_insulation_m2" class="{{ ui.label }}">Area of this attic (m²)</label>
         <input id="attic_insulation_m2" name="attic_insulation_m2" type="number" step="1" min="10" inputmode="numeric" value="{{ form.attic_insulation_m2 or '' }}" required aria-describedby="area-rule" class="{{ ui.input }}">
-        <p id="area-rule" class="{{ ui.help }}">Whole number, 10 or more.</p>
+        <p id="area-rule" class="{{ ui.help }}">Only the attic named above. Whole number, 10 or more.</p>
       </div>
       <div>
         <label for="existing_attic_depth_mm" class="{{ ui.label }}">Existing insulation depth (mm)</label>
