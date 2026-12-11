@@ -2,8 +2,10 @@
 {% import "_ui.html" as ui %}
 {% block title %}Log in{% endblock %}
 {% block content %}
-<section class="{{ ui.card }} mx-auto max-w-md">
-  <h1 class="{{ ui.h2 }}">Log in</h1>
+<section class="{{ ui.card }} mx-auto mt-4 max-w-md border-t-4 border-t-brand-teal sm:mt-10">
+  <p class="text-lg font-bold text-brand-navy">House Checklist</p>
+  <p class="text-sm text-brand-muted">Retrofit property inspections</p>
+  <h1 class="{{ ui.h2 }} mt-4">Log in</h1>
   <form method="post" class="mt-4 space-y-4">
     <div>
       <label for="email" class="{{ ui.label }}">Email</label>

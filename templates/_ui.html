@@ -2,26 +2,34 @@
     Pages use these with: {% import "_ui.html" as ui %}
     Change a style here and it changes everywhere. -#}
 
+{#- Colours: the brand colours (navy, teal) and the rest of the palette are defined once,
+    in the @theme block in base.html, and used here as brand-navy, brand-teal and so on
+    (Week 8, from the ChatGPT UI review). Teal is too pale for text on white, so buttons
+    and links are navy and teal is only used for accents. -#}
+
 {#- Visible focus ring for every link, button and input (spec: focus states visible). -#}
-{% set focus = "focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-blue-950" %}
+{% set focus = "focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-brand-navy" %}
+{#- The same ring in white, for links and buttons on the navy header. -#}
+{% set focus_on_navy = "focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-white" %}
 
-{#- The one main action on a screen: filled blue. -#}
-{% set primary = "inline-flex items-center justify-center rounded-md bg-blue-700 px-5 py-2.5 font-semibold text-white hover:bg-blue-800 " ~ focus %}
+{#- The one main action on a screen: filled navy. -#}
+{% set primary = "inline-flex items-center justify-center rounded-md bg-brand-navy px-5 py-2.5 font-semibold text-white hover:bg-brand-navy-dark " ~ focus %}
 {#- Every other action: outlined. -#}
-{% set secondary = "inline-flex items-center justify-center rounded-md border border-slate-500 bg-white px-4 py-2 font-medium text-slate-900 hover:bg-slate-100 " ~ focus %}
-{% set small = "inline-flex items-center justify-center rounded-md border border-slate-500 bg-white px-3 py-1.5 text-sm font-medium text-slate-900 hover:bg-slate-100 " ~ focus %}
+{% set secondary = "inline-flex items-center justify-center rounded-md border border-brand-line bg-white px-4 py-2 font-medium text-brand-navy hover:bg-brand-navy-pale " ~ focus %}
+{% set small = "inline-flex items-center justify-center rounded-md border border-brand-line bg-white px-3 py-1.5 text-sm font-medium text-brand-navy hover:bg-brand-navy-pale " ~ focus %}
 {% set danger = "inline-flex items-center justify-center rounded-md border border-red-700 bg-white px-3 py-1.5 text-sm font-medium text-red-800 hover:bg-red-50 " ~ focus %}
-{#- A measure's current choice (Applicable / Not Applicable). -#}
-{% set chosen = "inline-flex flex-1 items-center justify-center rounded-md border-2 border-slate-900 bg-slate-900 px-4 py-2.5 font-semibold text-white sm:flex-none " ~ focus %}
-{% set choice = "inline-flex flex-1 items-center justify-center rounded-md border-2 border-slate-400 bg-white px-4 py-2.5 font-medium text-slate-900 hover:bg-slate-100 sm:flex-none " ~ focus %}
+{#- A measure's current choice (Applicable / Not Applicable): pale teal with a navy border and
+    the ✓ the page already adds. Teal means "selected", not "good". -#}
+{% set chosen = "inline-flex flex-1 items-center justify-center rounded-md border-2 border-brand-navy bg-brand-teal-pale px-4 py-2.5 font-bold text-brand-navy sm:flex-none " ~ focus %}
+{% set choice = "inline-flex flex-1 items-center justify-center rounded-md border-2 border-brand-line bg-white px-4 py-2.5 font-medium text-brand-ink hover:bg-brand-navy-pale sm:flex-none " ~ focus %}
 
-{% set link = "font-medium text-blue-800 underline underline-offset-2 hover:text-blue-950 " ~ focus %}
-{% set label = "block font-medium text-slate-900" %}
-{% set input = "mt-1 block w-full rounded-md border border-slate-500 bg-white px-3 py-2 text-base text-slate-900 placeholder:text-slate-600 user-invalid:border-2 user-invalid:border-red-700 " ~ focus %}
-{% set help = "mt-1 text-sm text-slate-700" %}
+{% set link = "font-medium text-brand-navy underline underline-offset-2 hover:text-brand-navy-dark " ~ focus %}
+{% set label = "block font-medium text-brand-ink" %}
+{% set input = "mt-1 block w-full rounded-md border border-brand-line bg-white px-3 py-2 text-base text-brand-ink placeholder:text-brand-muted user-invalid:border-2 user-invalid:border-red-700 " ~ focus %}
+{% set help = "mt-1 text-sm text-brand-muted" %}
 {% set card = "rounded-lg border border-slate-300 bg-white p-4 shadow-sm sm:p-6" %}
-{% set h2 = "text-2xl font-bold text-slate-900" %}
-{% set h3 = "text-lg font-semibold text-slate-900" %}
+{% set h2 = "text-2xl font-bold text-brand-navy" %}
+{% set h3 = "text-lg font-semibold text-brand-navy" %}
 
 {#- Status pill: the colour helps, the word does the work (spec: colour is never the only signal). -#}
 {% macro pill(status) -%}

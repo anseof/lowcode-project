@@ -396,13 +396,39 @@ This log is a graded part of CA2. It feeds the AI Fluency declaration (Delegatio
   It’s probably best if I give you some files – what specifically do you need
 
   Here's the ZIP with app.py, db.py, requirements.txt and all 11 templates, folder layout kept. There's no static/ folder because Tailwind loads from a CDN link in base.html and the app has no images or icons. No credentials are in the files. Please review based on the above and make some suggestions. Don't do anything but create a md file with your suggestions
+
+  Could you give me a zip file with visuals of what you think the app would look like.
   ```
 
-- **What it produced:** docs/week08-ui-review-chatgpt.md: a colour palette built on navy #0F276B and teal #0FAC8D, advice for each screen, readiness states that follow the submit rules, a six-phase plan and checks to run before merging. No app files were changed.
+- **What it produced:** docs/week08-ui-review-chatgpt.md: a colour palette built on navy #0F276B and teal #0FAC8D, advice for each screen, readiness states that follow the submit rules, a six-phase plan and checks to run before merging. No app files were changed. Then a ZIP of mock-up screens (7 phone, 1 desktop) as PNGs and HTML; the PNGs are kept in docs/week08-mockups/.
 - **Decision:** Accepted
-- **Why:** it keeps the routes, field names, rules and workflow as they are, and phase 5 covers my parked "what's left to do" idea.
+- **Why:** it keeps the routes, field names, rules and workflow as they are, and phase 5 covers my parked "what's left to do" idea. I'm using the mock-ups as a visual guide only: they change my agreed help text and add things I didn't ask for (a separate photo page, a search box, a "Review checklist" button), so I'm not copying those.
 - **What I checked:** asked Claude (Opus 5.5) to check it against my code. The submit rules it describes match db.submit_checklist, and its contrast figures are right (teal on white 2.87:1 fails, navy on white 13.8:1), so buttons stay navy and teal is only for accents.
 - **Decisions the AI made that I did not specify:** extra colours beyond my two brand colours (pale navy, pale teal, page background, text greys); the order of the six phases; suggesting a feature/ui-redesign branch.
+- **Commit:** 215063f "Add ChatGPT UI review and AI log Entry 17"
+
+---
+
+### Entry 18: UI redesign Phase 1: brand colours, header and login (Week 8)
+
+- **Date:** 2026-12-11
+- **Tool:** Claude (Opus 5.5)
+- **Task (why I used AI here):** applying Phase 1 of the ChatGPT UI review (Entry 17): my brand colours, a navy header and a new login page, without changing how the app works.
+- **Prompt (verbatim):**
+
+  ```text
+  Start Phase 1 of the ChatGPT UI review on feature/ui-redesign.
+  Add the navy #0F276B and teal #0FAC8D brand colours (plus the review's pale and text colours) in one place, and update the shared styles in _ui.html to use them: navy buttons with white text, teal only for accents.
+  Give base.html a compact navy header with the app name, keeping the account name, role and Log out.
+  Restyle login.html as a centred card with "Retrofit property inspections" under the name.
+  Don't change routes, field names, rules or wording. Run the tests and show me before and after screenshots.
+  ```
+
+- **What it produced:** brand colours defined once in templates/base.html; navy buttons, links and headings and a pale teal chosen button in templates/_ui.html; navy header with a teal line; centred login card in templates/login.html. Before and after screenshots in docs/portfolio/img/.
+- **Decision:** Accepted
+- **Why:** it matched my prompt and the colours pass contrast checks. The other pages still have their old grey and blue classes, which come in Phases 2 and 3.
+- **What I checked:** the tests (205 OK); restarted the app and looked at the login, properties and checklist pages; compared the before and after screenshots at phone and desktop width.
+- **Decisions the AI made that I did not specify:** a darker navy (#0A1B4D) for hover; colour names such as brand-navy and brand-teal; a white focus ring on the navy header; the Log out button outlined in white; a teal line on top of the login card.
 - **Commit:** [after commit]
 
 ---
