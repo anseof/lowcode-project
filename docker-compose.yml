@@ -1,0 +1,16 @@
+# House Checklist: run the app with one command (Week 9).
+# SQLite, not Postgres: the lecturer confirmed SQLite is fine (16 Dec 2026).
+services:
+  web:
+    build: .
+    ports: ["8000:5000"]
+    environment:
+      SECRET_KEY: ${SECRET_KEY:-dev-only-change-me}
+      FLASK_DEBUG: "0"
+    volumes:
+      - data:/data
+    restart: unless-stopped
+
+volumes:
+  data:
+    name: lowcode-data
