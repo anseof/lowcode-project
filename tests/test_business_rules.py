@@ -152,7 +152,7 @@ class TestRule5SubmitRule(DatabaseTestCase):
         db.add_photograph(self.surveyor, attic, "photos/HC-0001/1/attic-1.jpg", photo_caption="Test photo", db_path=self.db_path)
         with self.assertRaises(db.RuleError) as caught:
             db.submit_checklist(self.surveyor, checklist, db_path=self.db_path)
-        self.assertIn("attic area", str(caught.exception))
+        self.assertIn("attic section", str(caught.exception))
         self.assertEqual(db.get_checklist(checklist, db_path=self.db_path)["status"], "Draft")
 
     def test_all_not_applicable_needs_no_photos(self):
@@ -351,7 +351,7 @@ class TestRule9PhotoNeedsAreaOrCaption(DatabaseTestCase):
             with self.subTest(area_label=area_label, caption=caption):
                 with self.assertRaises(db.RuleError) as caught:
                     self.add("photos/blank.jpg", area_label, caption)
-                self.assertIn("Area or a Caption", str(caught.exception))
+                self.assertIn("Section or a Caption", str(caught.exception))
         self.assertEqual(db.list_photographs(self.attic, db_path=self.db_path), [])
 
     def test_area_alone_or_caption_alone_is_enough(self):
@@ -464,7 +464,7 @@ class TestCavityWallAreas(DatabaseTestCase):
                           db_path=self.db_path)
         with self.assertRaises(db.RuleError) as caught:
             db.submit_checklist(self.surveyor, checklist, db_path=self.db_path)
-        self.assertIn("Add at least one cavity wall area", str(caught.exception))
+        self.assertIn("Add at least one cavity wall section", str(caught.exception))
         self.assertEqual(db.get_checklist(checklist, db_path=self.db_path)["status"], "Draft")
 
     def test_every_cavity_area_needs_its_own_photo(self):
@@ -608,7 +608,7 @@ class TestExternalWallAreas(DatabaseTestCase):
                           db_path=self.db_path)
         with self.assertRaises(db.RuleError) as caught:
             db.submit_checklist(self.surveyor, checklist, db_path=self.db_path)
-        self.assertIn("Add at least one external wall area", str(caught.exception))
+        self.assertIn("Add at least one external wall section", str(caught.exception))
         self.assertEqual(db.get_checklist(checklist, db_path=self.db_path)["status"], "Draft")
 
     def test_every_ewi_area_needs_its_own_photo(self):
@@ -618,7 +618,7 @@ class TestExternalWallAreas(DatabaseTestCase):
                             **{**GOOD_EWI, "area_name": name})
         with self.assertRaises(db.RuleError) as caught:
             db.submit_checklist(self.surveyor, checklist, db_path=self.db_path)
-        self.assertIn("each external wall area", str(caught.exception))
+        self.assertIn("each external wall section", str(caught.exception))
         self.assertIn("Still to do: Front elevation, Rear extension.", str(caught.exception))
         db.add_photograph(self.surveyor, ewi, "photos/front.jpg", area_label="Front elevation",
                           db_path=self.db_path)
@@ -723,7 +723,7 @@ class TestInternalWallAreas(DatabaseTestCase):
                           db_path=self.db_path)
         with self.assertRaises(db.RuleError) as caught:
             db.submit_checklist(self.surveyor, checklist, db_path=self.db_path)
-        self.assertIn("Add at least one internal wall area", str(caught.exception))
+        self.assertIn("Add at least one internal wall section", str(caught.exception))
         self.assertEqual(db.get_checklist(checklist, db_path=self.db_path)["status"], "Draft")
 
     def test_every_internal_area_needs_its_own_photo(self):
@@ -733,7 +733,7 @@ class TestInternalWallAreas(DatabaseTestCase):
                                  **{**GOOD_INTERNAL, "area_name": name})
         with self.assertRaises(db.RuleError) as caught:
             db.submit_checklist(self.surveyor, checklist, db_path=self.db_path)
-        self.assertIn("each internal wall area", str(caught.exception))
+        self.assertIn("each internal wall section", str(caught.exception))
         self.assertIn("Still to do: Back bedroom, Kitchen.", str(caught.exception))
         db.add_photograph(self.surveyor, internal, "photos/bedroom.jpg", area_label="Back bedroom",
                           db_path=self.db_path)

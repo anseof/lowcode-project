@@ -257,7 +257,7 @@ class TestWeek6Redesign(WebTestCase):
         response = self.mark(attic, "Applicable")
         self.assertTrue(response.headers["Location"].endswith(f"/measures/{attic}/attic/new"))
         form = self.client.get(response.headers["Location"]).data
-        self.assertIn(b"Next: fill in the attic area", form)
+        self.assertIn(b"Next: fill in the attic section", form)
         self.assertIn(b"HC-0001", form, "the form names the property")
 
         # With an area already added, it goes back to the checklist instead.
@@ -344,10 +344,10 @@ class TestWeek6Redesign(WebTestCase):
                 self.assertIn(message, response.data)
         self.assertEqual(db.list_attic_areas(attic), [])
         page = self.client.get(f"/measures/{attic}/attic/new").data
-        self.assertIn(b"Area of this attic", page)
+        self.assertIn(b"Area of this section", page)
         self.assertIn(b"Only the attic named above", page)
         self.assertIn(b'placeholder="e.g. Main attic"', page)
-        self.assertIn(b"Record each attic as its own area", page, "help line at the top")
+        self.assertIn(b"Record each attic as its own section", page, "help line at the top")
 
     def test_status_is_shown_as_text(self):
         self.as_surveyor()
@@ -417,12 +417,12 @@ class TestCavityJourney(WebTestCase):
                                     data={"applicability": "Applicable"})
         self.assertTrue(response.headers["Location"].endswith(f"/measures/{cavity}/cavity/new"))
         page = self.client.get(response.headers["Location"]).data
-        self.assertIn(b"Next: fill in the cavity wall area", page)
-        self.assertIn("Area of this cavity wall (m²)".encode(), page)
+        self.assertIn(b"Next: fill in the cavity wall section", page)
+        self.assertIn("Area of this section (m²)".encode(), page)
         self.assertIn(b"Only the wall named above", page)
         self.assertIn(b'placeholder="e.g. Front elevation"', page)
         self.assertIn(b"Mechanical fans required?", page)
-        self.assertIn(b"Record each wall type as its own area", page, "help line at the top")
+        self.assertIn(b"Record each wall type as its own section", page, "help line at the top")
 
     def test_add_edit_and_remove_a_cavity_area(self):
         self.as_surveyor()
@@ -490,14 +490,14 @@ class TestExternalWallJourney(WebTestCase):
                                     data={"applicability": "Applicable"})
         self.assertTrue(response.headers["Location"].endswith(f"/measures/{ewi}/ewi/new"))
         page = self.client.get(response.headers["Location"]).data
-        self.assertIn(b"Next: fill in the external wall area", page)
-        self.assertIn("Area of this external wall (m²)".encode(), page)
+        self.assertIn(b"Next: fill in the external wall section", page)
+        self.assertIn("Area of this section (m²)".encode(), page)
         self.assertIn(b"Only the wall named above", page)
         self.assertIn(b'placeholder="e.g. Front elevation"', page)
         self.assertIn(b"Pebbledash", page)
         self.assertIn(b"If Other, describe the finish", page)
         self.assertIn(b"Core vents required?", page)
-        self.assertIn(b"Record each wall type as its own area", page, "help line at the top")
+        self.assertIn(b"Record each wall type as its own section", page, "help line at the top")
 
     def test_add_edit_and_remove_an_ewi_area(self):
         self.as_surveyor()
@@ -567,14 +567,14 @@ class TestInternalWallJourney(WebTestCase):
                                     data={"applicability": "Applicable"})
         self.assertTrue(response.headers["Location"].endswith(f"/measures/{internal}/internal/new"))
         page = self.client.get(response.headers["Location"]).data
-        self.assertIn(b"Next: fill in the internal wall area", page)
-        self.assertIn("Area of this internal wall (m²)".encode(), page)
+        self.assertIn(b"Next: fill in the internal wall section", page)
+        self.assertIn("Area of this section (m²)".encode(), page)
         self.assertIn(b"Only the wall named above", page)
         self.assertIn(b'placeholder="e.g. Back bedroom"', page)
         for question in (b"Core vents required?", b"Vent covers required?",
                          b"Mechanical fans required?"):
             self.assertIn(question, page)
-        self.assertIn(b"Record each wall type as its own area", page, "help line at the top")
+        self.assertIn(b"Record each wall type as its own section", page, "help line at the top")
         self.assertIn(b"HC-0001", page, "the form names the property")
 
     def test_add_edit_and_remove_an_internal_area(self):
@@ -588,7 +588,7 @@ class TestInternalWallJourney(WebTestCase):
                           area["internal_vent_covers_required"],
                           area["internal_mechanical_fans_required"]), (20, 1, 0, 1))
         page = self.client.get(f"/checklists/{checklist}").data
-        self.assertIn(b"Internal wall areas", page)
+        self.assertIn(b"Internal wall sections", page)
         self.assertIn(b"Back bedroom", page)
         self.assertIn("20 m²".encode(), page)
 

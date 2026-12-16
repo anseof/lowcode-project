@@ -454,6 +454,28 @@ This log is a graded part of CA2. It feeds the AI Fluency declaration (Delegatio
 - **Why:** while checking it I saw the submit line on the checklist page listed all four area types, which suggests a house needs every insulation type. I changed it to say only Applicable measures need sections and photos. I also decided to rename "area" to "section" for the part of the house, so "area" only means the m² figure (next step).
 - **What I checked:** the tests (205 OK); restarted the app and looked at the properties page as surveyor and PM; compared before and after screenshots at phone and desktop width.
 - **Decisions the AI made that I did not specify:** changed _ui.html for the ›; the › is hidden from screen readers (they already hear "open Pre Works checklist"); stage value in bold navy; pale navy divider; pills darken slightly on hover; suggested the word "section".
+- **Commit:** ab95309 "UI redesign Phase 2: property cards, submit line for Applicable only, and AI log Entry 19"
+
+---
+
+### Entry 20: Rename "area" to "section" (Week 8)
+
+- **Date:** 2026-12-16
+- **Tool:** Claude (Opus 5.5)
+- **Task (why I used AI here):** "area" meant two things on the same form: a part of the house (Main attic) and the m² figure. I decided to call the part of the house a "section" and keep "area" for the m² only. The word appears in many places, so I asked the AI to change them all and update the tests.
+- **Prompt (verbatim):**
+
+  ```text
+  Rename "area" to "section" everywhere the user sees it, when it means a part of the house (e.g. Main attic, Back bedroom): the four forms, the checklist page, the photo dropdown, the help text, flash messages and error messages.
+  Keep "area" only for the m² measurement, e.g. "Area of this section (m²)".
+  Don't change the database, table names, field names or routes. Update the tests that check those messages, and show me every changed sentence before and after so I can check the wording.
+  ```
+
+- **What it produced:** new wording in templates/_ui.html, the four area forms, templates/checklist.html, app.py (green messages) and db.py (red messages and field names in length messages); 14 test checks updated in tests/test_web.py and tests/test_business_rules.py; a before and after list of every changed sentence.
+- **Decision:** Accepted
+- **Why:** the before and after list read well, and the m² labels still say "area".
+- **What I checked:** read the before and after list; the tests (205 OK); restarted the app and looked at the forms and the checklist page.
+- **Decisions the AI made that I did not specify:** the m² label is now the same on all four forms ("Area of this section (m²)"); "a Section" instead of "an Area" in the photo message; code comments and docs/data-model.md left alone; the database's own back-up messages still say "Area name" because changing them needs a new migration.
 - **Commit:** [after commit]
 
 ---

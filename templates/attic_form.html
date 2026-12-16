@@ -1,23 +1,23 @@
 {% extends "base.html" %}
 {% import "_ui.html" as ui %}
-{% block title %}Attic area{% endblock %}
+{% block title %}Attic section{% endblock %}
 {% block content %}
 <p class="mb-4"><a class="{{ ui.link }}" href="{{ url_for('show_checklist', checklist_id=measure.checklist_id) }}">← Back to the checklist</a></p>
 <section class="{{ ui.card }}">
   <p class="text-sm font-medium text-slate-700">{{ checklist.property_reference }} · {{ checklist.inspection_type }} checklist</p>
   <p class="text-sm text-slate-700">{{ checklist.address }}</p>
-  <h1 class="{{ ui.h2 }} mt-2">{{ 'Edit' if area else 'Add' }} attic area</h1>
+  <h1 class="{{ ui.h2 }} mt-2">{{ 'Edit' if area else 'Add' }} attic section</h1>
   <p class="{{ ui.help }}">{{ ui.area_help["Attic Insulation"] }}</p>
 
   <form method="post" class="mt-6 space-y-5">
     <div>
-      <label for="area_name" class="{{ ui.label }}">Area name</label>
+      <label for="area_name" class="{{ ui.label }}">Section name</label>
       <input id="area_name" name="area_name" maxlength="100" value="{{ form.area_name or '' }}" placeholder="e.g. Main attic" required class="{{ ui.input }}">
     </div>
 
     <div class="grid gap-4 sm:grid-cols-2">
       <div>
-        <label for="attic_insulation_m2" class="{{ ui.label }}">Area of this attic (m²)</label>
+        <label for="attic_insulation_m2" class="{{ ui.label }}">Area of this section (m²)</label>
         <input id="attic_insulation_m2" name="attic_insulation_m2" type="number" step="1" min="10" inputmode="numeric" value="{{ form.attic_insulation_m2 or '' }}" required aria-describedby="area-rule" class="{{ ui.input }}">
         <p id="area-rule" class="{{ ui.help }}">Only the attic named above. Whole number, 10 or more.</p>
       </div>
@@ -58,7 +58,7 @@
     </div>
 
     <div class="flex flex-wrap items-center gap-4 pt-2">
-      <button type="submit" class="{{ ui.primary }}">Save attic area</button>
+      <button type="submit" class="{{ ui.primary }}">Save attic section</button>
       <a class="{{ ui.link }}" href="{{ url_for('show_checklist', checklist_id=measure.checklist_id) }}">Cancel</a>
     </div>
   </form>

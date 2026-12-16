@@ -1,23 +1,23 @@
 {% extends "base.html" %}
 {% import "_ui.html" as ui %}
-{% block title %}Cavity wall area{% endblock %}
+{% block title %}Cavity wall section{% endblock %}
 {% block content %}
 <p class="mb-4"><a class="{{ ui.link }}" href="{{ url_for('show_checklist', checklist_id=measure.checklist_id) }}">← Back to the checklist</a></p>
 <section class="{{ ui.card }}">
   <p class="text-sm font-medium text-slate-700">{{ checklist.property_reference }} · {{ checklist.inspection_type }} checklist</p>
   <p class="text-sm text-slate-700">{{ checklist.address }}</p>
-  <h1 class="{{ ui.h2 }} mt-2">{{ 'Edit' if area else 'Add' }} cavity wall area</h1>
+  <h1 class="{{ ui.h2 }} mt-2">{{ 'Edit' if area else 'Add' }} cavity wall section</h1>
   <p class="{{ ui.help }}">{{ ui.area_help["Cavity Wall Insulation"] }}</p>
 
   <form method="post" class="mt-6 space-y-5">
     <div>
-      <label for="area_name" class="{{ ui.label }}">Area name</label>
+      <label for="area_name" class="{{ ui.label }}">Section name</label>
       <input id="area_name" name="area_name" maxlength="100" value="{{ form.area_name or '' }}" placeholder="e.g. Front elevation" required class="{{ ui.input }}">
     </div>
 
     <div class="grid gap-4 sm:grid-cols-2">
       <div>
-        <label for="cavity_insulation_m2" class="{{ ui.label }}">Area of this cavity wall (m²)</label>
+        <label for="cavity_insulation_m2" class="{{ ui.label }}">Area of this section (m²)</label>
         <input id="cavity_insulation_m2" name="cavity_insulation_m2" type="number" step="1" min="1" inputmode="numeric" value="{{ form.cavity_insulation_m2 or '' }}" required aria-describedby="area-rule" class="{{ ui.input }}">
         <p id="area-rule" class="{{ ui.help }}">Only the wall named above. Whole number, more than 0.</p>
       </div>
@@ -48,7 +48,7 @@
     </div>
 
     <div class="flex flex-wrap items-center gap-4 pt-2">
-      <button type="submit" class="{{ ui.primary }}">Save cavity wall area</button>
+      <button type="submit" class="{{ ui.primary }}">Save cavity wall section</button>
       <a class="{{ ui.link }}" href="{{ url_for('show_checklist', checklist_id=measure.checklist_id) }}">Cancel</a>
     </div>
   </form>

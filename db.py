@@ -109,13 +109,13 @@ FIELD_LABELS = {
     "homeowner_name": "Homeowner name",
     "address": "Address",
     "project_manager": "Project manager",
-    "area_name": "Area name",
+    "area_name": "Section name",
     "attic_notes": "Notes",
     "cavity_notes": "Notes",
     "other_external_wall_finish": "Other wall finish",
     "external_insulation_notes": "Notes",
     "internal_insulation_notes": "Notes",
-    "area_label": "Area",
+    "area_label": "Section",
     "photo_caption": "Caption",
     "review_comments": "Comments",
 }
@@ -411,7 +411,7 @@ def set_applicability(surveyor_id, checklist_measure_id, applicability, db_path=
                 (checklist_measure_id,) * 5,
             ).fetchone()[0]
             if used:
-                raise RuleError("Remove this measure's areas and photos before changing it.")
+                raise RuleError("Remove this measure's sections and photos before changing it.")
         conn.execute(
             "UPDATE checklist_measure SET applicability = ? WHERE checklist_measure_id = ?",
             (applicability, checklist_measure_id),
@@ -440,7 +440,7 @@ def _refuse_if_area_has_photos(conn, checklist_measure_id, area_name):
         (checklist_measure_id, area_name),
     ).fetchone()[0]
     if photos:
-        raise RuleError(f"Delete the photos of {area_name} first, then remove the area.")
+        raise RuleError(f"Delete the photos of {area_name} first, then remove the section.")
 
 
 # ---------------------------------------------------------------- attic areas
@@ -459,9 +459,9 @@ def add_attic_area(surveyor_id, checklist_measure_id, db_path=None, **fields):
             raise RuleError("That measure doesn't exist.")
         _require_editable(row, surveyor_id)
         if row["measure"] != "Attic Insulation":
-            raise RuleError("Attic areas can only be added under Attic Insulation.")
+            raise RuleError("Attic sections can only be added under Attic Insulation.")
         if row["applicability"] != "Applicable":
-            raise RuleError("Mark Attic Insulation as Applicable before adding attic areas.")
+            raise RuleError("Mark Attic Insulation as Applicable before adding attic sections.")
         cursor = conn.execute(
             "INSERT INTO attic_insulation_area (checklist_measure_id, area_name, "
             "attic_insulation_m2, existing_attic_depth_mm, roof_vents_required, "
@@ -550,9 +550,9 @@ def add_cwi_area(surveyor_id, checklist_measure_id, db_path=None, **fields):
             raise RuleError("That measure doesn't exist.")
         _require_editable(row, surveyor_id)
         if row["measure"] != "Cavity Wall Insulation":
-            raise RuleError("Cavity wall areas can only be added under Cavity Wall Insulation.")
+            raise RuleError("Cavity wall sections can only be added under Cavity Wall Insulation.")
         if row["applicability"] != "Applicable":
-            raise RuleError("Mark Cavity Wall Insulation as Applicable before adding cavity wall areas.")
+            raise RuleError("Mark Cavity Wall Insulation as Applicable before adding cavity wall sections.")
         cursor = conn.execute(
             "INSERT INTO cwi_area (checklist_measure_id, area_name, cavity_insulation_m2, "
             "cavity_depth_mm, cavity_core_vents_required, cavity_vent_covers_required, "
@@ -649,7 +649,7 @@ def add_ewi_area(surveyor_id, checklist_measure_id, db_path=None, **fields):
             raise RuleError("That measure doesn't exist.")
         _require_editable(row, surveyor_id)
         if row["measure"] != "External Wall Insulation":
-            raise RuleError("External wall areas can only be added under External Wall Insulation.")
+            raise RuleError("External wall sections can only be added under External Wall Insulation.")
         if row["applicability"] != "Applicable":
             raise RuleError("Mark External Wall Insulation as Applicable before adding "
                             "external wall areas.")
@@ -738,7 +738,7 @@ def add_internal_area(surveyor_id, checklist_measure_id, db_path=None, **fields)
             raise RuleError("That measure doesn't exist.")
         _require_editable(row, surveyor_id)
         if row["measure"] != "Internal Wall Insulation":
-            raise RuleError("Internal wall areas can only be added under Internal Wall Insulation.")
+            raise RuleError("Internal wall sections can only be added under Internal Wall Insulation.")
         if row["applicability"] != "Applicable":
             raise RuleError("Mark Internal Wall Insulation as Applicable before adding "
                             "internal wall areas.")
@@ -814,7 +814,7 @@ def add_photograph(surveyor_id, checklist_measure_id, file_location, area_label=
     Business rule 9: every photo needs an area label or a caption (or both)."""
     check_lengths(area_label=area_label, photo_caption=photo_caption)
     if not (area_label or "").strip() and not (photo_caption or "").strip():
-        raise RuleError("Give the photo an Area or a Caption, so it says what it shows.")
+        raise RuleError("Give the photo a Section or a Caption, so it says what it shows.")
     with closing(get_connection(db_path)) as conn, conn:
         row = _checklist_for_measure(conn, checklist_measure_id)
         if row is None:
@@ -910,8 +910,8 @@ def submit_checklist(surveyor_id, checklist_id, db_path=None):
             "                WHERE a.checklist_measure_id = m.checklist_measure_id)",
             (checklist_id,)).fetchone()
         if attic_without_area:
-            raise RuleError("Add at least one attic area before you submit: "
-                            "Attic Insulation is marked Applicable but has no areas.")
+            raise RuleError("Add at least one attic section before you submit: "
+                            "Attic Insulation is marked Applicable but has no sections.")
         # Week 6 testing: an extension is really another attic, so each area needs its own
         # photo, matched by the photo's Area label.
         area_without_photo = [r["area_name"] for r in conn.execute(
@@ -924,8 +924,8 @@ def submit_checklist(surveyor_id, checklist_id, db_path=None):
             "ORDER BY a.attic_area_id",
             (checklist_id,))]
         if area_without_photo:
-            raise RuleError("Add a photo of each attic area, with that area picked as the "
-                            "photo's Area. Still to do: " + ", ".join(area_without_photo) + ".")
+            raise RuleError("Add a photo of each attic section, with that section picked as the "
+                            "photo's Section. Still to do: " + ", ".join(area_without_photo) + ".")
         # Phase 2: the same two checks for cavity walls (Seona, 10 Dec).
         cavity_without_area = conn.execute(
             "SELECT 1 FROM checklist_measure AS m "
@@ -935,8 +935,8 @@ def submit_checklist(surveyor_id, checklist_id, db_path=None):
             "                WHERE w.checklist_measure_id = m.checklist_measure_id)",
             (checklist_id,)).fetchone()
         if cavity_without_area:
-            raise RuleError("Add at least one cavity wall area before you submit: "
-                            "Cavity Wall Insulation is marked Applicable but has no areas.")
+            raise RuleError("Add at least one cavity wall section before you submit: "
+                            "Cavity Wall Insulation is marked Applicable but has no sections.")
         wall_without_photo = [r["area_name"] for r in conn.execute(
             "SELECT w.area_name FROM cwi_area AS w "
             "JOIN checklist_measure AS m ON m.checklist_measure_id = w.checklist_measure_id "
@@ -947,8 +947,8 @@ def submit_checklist(surveyor_id, checklist_id, db_path=None):
             "ORDER BY w.cwi_area_id",
             (checklist_id,))]
         if wall_without_photo:
-            raise RuleError("Add a photo of each cavity wall area, with that area picked as the "
-                            "photo's Area. Still to do: " + ", ".join(wall_without_photo) + ".")
+            raise RuleError("Add a photo of each cavity wall section, with that section picked as the "
+                            "photo's Section. Still to do: " + ", ".join(wall_without_photo) + ".")
         # Phase 3: the same two checks for external walls (Seona, 10 Dec).
         ewi_without_area = conn.execute(
             "SELECT 1 FROM checklist_measure AS m "
@@ -958,8 +958,8 @@ def submit_checklist(surveyor_id, checklist_id, db_path=None):
             "                WHERE e.checklist_measure_id = m.checklist_measure_id)",
             (checklist_id,)).fetchone()
         if ewi_without_area:
-            raise RuleError("Add at least one external wall area before you submit: "
-                            "External Wall Insulation is marked Applicable but has no areas.")
+            raise RuleError("Add at least one external wall section before you submit: "
+                            "External Wall Insulation is marked Applicable but has no sections.")
         external_without_photo = [r["area_name"] for r in conn.execute(
             "SELECT e.area_name FROM ewi_area AS e "
             "JOIN checklist_measure AS m ON m.checklist_measure_id = e.checklist_measure_id "
@@ -970,8 +970,8 @@ def submit_checklist(surveyor_id, checklist_id, db_path=None):
             "ORDER BY e.ewi_area_id",
             (checklist_id,))]
         if external_without_photo:
-            raise RuleError("Add a photo of each external wall area, with that area picked as "
-                            "the photo's Area. Still to do: "
+            raise RuleError("Add a photo of each external wall section, with that section picked as "
+                            "the photo's Section. Still to do: "
                             + ", ".join(external_without_photo) + ".")
         # Phase 3: the same two checks for internal walls (Seona, 11 Dec).
         internal_without_area = conn.execute(
@@ -982,8 +982,8 @@ def submit_checklist(surveyor_id, checklist_id, db_path=None):
             "                WHERE i.checklist_measure_id = m.checklist_measure_id)",
             (checklist_id,)).fetchone()
         if internal_without_area:
-            raise RuleError("Add at least one internal wall area before you submit: "
-                            "Internal Wall Insulation is marked Applicable but has no areas.")
+            raise RuleError("Add at least one internal wall section before you submit: "
+                            "Internal Wall Insulation is marked Applicable but has no sections.")
         inside_without_photo = [r["area_name"] for r in conn.execute(
             "SELECT i.area_name FROM internal_area AS i "
             "JOIN checklist_measure AS m ON m.checklist_measure_id = i.checklist_measure_id "
@@ -994,8 +994,8 @@ def submit_checklist(surveyor_id, checklist_id, db_path=None):
             "ORDER BY i.internal_area_id",
             (checklist_id,))]
         if inside_without_photo:
-            raise RuleError("Add a photo of each internal wall area, with that area picked as "
-                            "the photo's Area. Still to do: "
+            raise RuleError("Add a photo of each internal wall section, with that section picked as "
+                            "the photo's Section. Still to do: "
                             + ", ".join(inside_without_photo) + ".")
         conn.execute(
             "UPDATE house_checklist SET status = 'Submitted' WHERE checklist_id = ?",

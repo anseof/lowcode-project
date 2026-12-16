@@ -178,7 +178,7 @@ def start_checklist(ref):
     except db.RuleError as error:
         flash(str(error), "error")
         return redirect(url_for("index"))
-    flash("Checklist started. Mark each measure, then add areas and photos.", "success")
+    flash("Checklist started. Mark each measure, then add sections and photos.", "success")
     return redirect(url_for("show_checklist", checklist_id=checklist_id))
 
 
@@ -236,21 +236,21 @@ def set_applicability(measure_id):
         return back
     # Week 6 spec: on site it's nearly always one attic, so open its form straight away.
     if name == "Attic Insulation" and not db.list_attic_areas(measure_id):
-        flash("Attic Insulation marked Applicable. Next: fill in the attic area.", "success")
+        flash("Attic Insulation marked Applicable. Next: fill in the attic section.", "success")
         return redirect(url_for("new_attic_area", measure_id=measure_id))
     # Same for the cavity wall: open its form so the first wall area is filled in straight away.
     if name == "Cavity Wall Insulation" and not db.list_cwi_areas(measure_id):
-        flash("Cavity Wall Insulation marked Applicable. Next: fill in the cavity wall area.",
+        flash("Cavity Wall Insulation marked Applicable. Next: fill in the cavity wall section.",
               "success")
         return redirect(url_for("new_cwi_area", measure_id=measure_id))
     # And the external wall.
     if name == "External Wall Insulation" and not db.list_ewi_areas(measure_id):
-        flash("External Wall Insulation marked Applicable. Next: fill in the external wall area.",
+        flash("External Wall Insulation marked Applicable. Next: fill in the external wall section.",
               "success")
         return redirect(url_for("new_ewi_area", measure_id=measure_id))
     # And the internal wall.
     if name == "Internal Wall Insulation" and not db.list_internal_areas(measure_id):
-        flash("Internal Wall Insulation marked Applicable. Next: fill in the internal wall area.",
+        flash("Internal Wall Insulation marked Applicable. Next: fill in the internal wall section.",
               "success")
         return redirect(url_for("new_internal_area", measure_id=measure_id))
     flash(f"{name} marked Applicable. Next: add at least one photo.", "success")
@@ -339,8 +339,8 @@ def new_attic_area(measure_id):
             request.form,
             lambda **fields: db.add_attic_area(g.user["user_id"], measure_id, **fields))
         if error is None:
-            flash("Attic area added. Next: add a photo of the attic, "
-                  "or add another area (e.g. an extension).", "success")
+            flash("Attic section added. Next: add a photo of the attic, "
+                  "or add another section (e.g. an extension).", "success")
             return redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
         flash(error, "error")
         return render_template("attic_form.html", form=request.form, measure=measure, area=None,
@@ -362,7 +362,7 @@ def edit_attic_area(area_id):
             request.form,
             lambda **fields: db.update_attic_area(g.user["user_id"], area_id, **fields))
         if error is None:
-            flash("Attic area saved.", "success")
+            flash("Attic section saved.", "success")
             return redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
         flash(error, "error")
         return render_template("attic_form.html", form=request.form, measure=measure, area=area,
@@ -381,7 +381,7 @@ def delete_attic_area(area_id):
     measure = db.get_measure_by_id(area["checklist_measure_id"])
     try:
         db.delete_attic_area(g.user["user_id"], area_id)
-        flash("Attic area removed.", "success")
+        flash("Attic section removed.", "success")
     except db.RuleError as error:
         flash(str(error), "error")
     return redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
@@ -431,8 +431,8 @@ def new_cwi_area(measure_id):
             request.form,
             lambda **fields: db.add_cwi_area(g.user["user_id"], measure_id, **fields))
         if error is None:
-            flash("Cavity wall area added. Next: add a photo of that wall, "
-                  "or add another wall area.", "success")
+            flash("Cavity wall section added. Next: add a photo of that wall, "
+                  "or add another wall section.", "success")
             return redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
         flash(error, "error")
         return render_template("cavity_form.html", form=request.form, measure=measure, area=None,
@@ -454,7 +454,7 @@ def edit_cwi_area(area_id):
             request.form,
             lambda **fields: db.update_cwi_area(g.user["user_id"], area_id, **fields))
         if error is None:
-            flash("Cavity wall area saved.", "success")
+            flash("Cavity wall section saved.", "success")
             return redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
         flash(error, "error")
         return render_template("cavity_form.html", form=request.form, measure=measure, area=area,
@@ -473,7 +473,7 @@ def delete_cwi_area(area_id):
     measure = db.get_measure_by_id(area["checklist_measure_id"])
     try:
         db.delete_cwi_area(g.user["user_id"], area_id)
-        flash("Cavity wall area removed.", "success")
+        flash("Cavity wall section removed.", "success")
     except db.RuleError as error:
         flash(str(error), "error")
     return redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
@@ -525,8 +525,8 @@ def new_ewi_area(measure_id):
             request.form,
             lambda **fields: db.add_ewi_area(g.user["user_id"], measure_id, **fields))
         if error is None:
-            flash("External wall area added. Next: add a photo of that wall, "
-                  "or add another wall area.", "success")
+            flash("External wall section added. Next: add a photo of that wall, "
+                  "or add another wall section.", "success")
             return redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
         flash(error, "error")
         return render_ewi_form(measure, None, request.form, 400)
@@ -545,7 +545,7 @@ def edit_ewi_area(area_id):
             request.form,
             lambda **fields: db.update_ewi_area(g.user["user_id"], area_id, **fields))
         if error is None:
-            flash("External wall area saved.", "success")
+            flash("External wall section saved.", "success")
             return redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
         flash(error, "error")
         return render_ewi_form(measure, area, request.form, 400)
@@ -562,7 +562,7 @@ def delete_ewi_area(area_id):
     measure = db.get_measure_by_id(area["checklist_measure_id"])
     try:
         db.delete_ewi_area(g.user["user_id"], area_id)
-        flash("External wall area removed.", "success")
+        flash("External wall section removed.", "success")
     except db.RuleError as error:
         flash(str(error), "error")
     return redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
@@ -614,8 +614,8 @@ def new_internal_area(measure_id):
             request.form,
             lambda **fields: db.add_internal_area(g.user["user_id"], measure_id, **fields))
         if error is None:
-            flash("Internal wall area added. Next: add a photo of that wall, "
-                  "or add another wall area.", "success")
+            flash("Internal wall section added. Next: add a photo of that wall, "
+                  "or add another wall section.", "success")
             return redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
         flash(error, "error")
         return render_internal_form(measure, None, request.form, 400)
@@ -634,7 +634,7 @@ def edit_internal_area(area_id):
             request.form,
             lambda **fields: db.update_internal_area(g.user["user_id"], area_id, **fields))
         if error is None:
-            flash("Internal wall area saved.", "success")
+            flash("Internal wall section saved.", "success")
             return redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
         flash(error, "error")
         return render_internal_form(measure, area, request.form, 400)
@@ -651,7 +651,7 @@ def delete_internal_area(area_id):
     measure = db.get_measure_by_id(area["checklist_measure_id"])
     try:
         db.delete_internal_area(g.user["user_id"], area_id)
-        flash("Internal wall area removed.", "success")
+        flash("Internal wall section removed.", "success")
     except db.RuleError as error:
         flash(str(error), "error")
     return redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
