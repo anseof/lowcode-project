@@ -79,6 +79,16 @@
 <span class="inline-block whitespace-nowrap rounded-full border px-3 py-0.5 text-sm font-semibold {{ colours.get(value, 'bg-amber-50 text-amber-950 border-amber-700') }}">{{ value }}</span>
 {%- endmacro %}
 
+{#- A measure's readiness for submitting, shown to the surveyor on its closed box
+    (Week 8, Phase 5). Built from the same check as the Submit button. -#}
+{% macro readiness(value) -%}
+{%- set colours = {
+    "Ready": "bg-green-50 text-green-950 border-green-700",
+    "Something missing": "bg-red-50 text-red-950 border-red-700",
+} -%}
+<span class="inline-block whitespace-nowrap rounded-full border px-3 py-0.5 text-sm font-semibold {{ colours.get(value, 'bg-amber-50 text-amber-950 border-amber-700') }}">{% if value == 'Ready' %}<span aria-hidden="true">✓ </span>{% endif %}{{ value }}</span>
+{%- endmacro %}
+
 {#- Status pill: the colour helps, the word does the work (spec: colour is never the only signal). -#}
 {#- more=True adds a › to show the pill opens something (Week 8, property cards). -#}
 {% macro pill(status, more=False) -%}

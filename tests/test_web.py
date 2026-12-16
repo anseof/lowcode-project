@@ -324,7 +324,7 @@ class TestWeek6Redesign(WebTestCase):
 
     def test_submit_asks_first(self):
         self.as_surveyor()
-        checklist = self.start()
+        checklist = self.ready_to_submit()  # Phase 5: the confirm box only shows once nothing is left
         page = self.client.get(f"/checklists/{checklist}").data
         self.assertIn(b"Submit HC-0001 for review?", page)
         self.assertIn(b"Yes, submit", page)
@@ -722,3 +722,64 @@ class TestAtticEditKeepsWholeNumbers(WebTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestWeek8Phase5(WebTestCase):
+    """Week 8, Phase 5: a "What's left to do" list above Submit, the confirm box only once
+    nothing is left, and a status on each measure."""
+
+    def summary(self, page, measure):
+        return page.split(f'<details id="measure-{measure}"')[1].split("</summary>")[0]
+
+    def submit_box(self, page):
+        return page[page.index('aria-labelledby="submit-heading"'):]
+
+    def test_list_names_what_is_left_and_links_to_the_measure(self):
+        self.as_surveyor()
+        checklist = self.start()
+        attic = self.make_attic_applicable(checklist)
+        page = self.client.get(f"/checklists/{checklist}").data.decode()
+        box = self.submit_box(page)
+        self.assertIn("What's left to do", box)
+        self.assertIn("Mark Cavity Wall Insulation as Applicable or Not Applicable.", box)
+        self.assertIn("Add at least one attic section to Attic Insulation.", box)
+        self.assertIn(f'href="/checklists/{checklist}?open={attic}#measure-{attic}"', box)
+        self.assertNotIn("Yes, submit", page, "no confirm box while something is left")
+
+    def test_list_names_the_section_missing_a_photo(self):
+        self.as_surveyor()
+        checklist = self.ready_to_submit()
+        attic = self.measure_id(checklist)
+        db.add_attic_area(self.surveyor, attic, **{**GOOD_ATTIC, "area_name": "Extension"})
+        box = self.submit_box(self.client.get(f"/checklists/{checklist}").data.decode())
+        self.assertIn("Add a photo of the attic section Extension.", box)
+        self.assertNotIn("Main attic", box, "Main attic has its photo")
+
+    def test_ready_shows_the_confirm_box(self):
+        self.as_surveyor()
+        checklist = self.ready_to_submit()
+        page = self.client.get(f"/checklists/{checklist}").data.decode()
+        self.assertNotIn("What's left to do", page)
+        self.assertIn("Ready to submit", page)
+        self.assertIn("Yes, submit", page)
+
+    def test_each_measure_shows_its_status(self):
+        self.as_surveyor()
+        checklist = self.start()
+        attic = self.make_attic_applicable(checklist)
+        cavity = self.measure_id(checklist, "Cavity Wall Insulation")
+        db.set_applicability(self.surveyor, cavity, "Not Applicable")
+        ewi = self.measure_id(checklist, "External Wall Insulation")
+        page = self.client.get(f"/checklists/{checklist}").data.decode()
+        self.assertIn("Something missing", self.summary(page, attic))
+        self.assertIn("Ready", self.summary(page, cavity))
+        self.assertIn("Not marked yet", self.summary(page, ewi))
+        self.assertNotIn("Not Assessed", self.summary(page, ewi), "Not marked yet replaces it")
+
+    def test_project_manager_sees_no_list_or_status(self):
+        checklist = self.start()
+        self.make_attic_applicable(checklist)
+        self.as_pm()
+        page = self.client.get(f"/checklists/{checklist}").data.decode()
+        self.assertNotIn("What's left to do", page)
+        self.assertNotIn("Something missing", page)

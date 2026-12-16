@@ -207,8 +207,19 @@ def show_checklist(checklist_id):
     can_review = (g.user["role"] == db.PROJECT_MANAGER and checklist["status"] == "Submitted")
     # The measure to open after saving something in it (Week 8, Phase 4).
     open_id = request.args.get("open", type=int)
+    # Week 8, Phase 5: what's still stopping the submit (the same check submit_checklist uses),
+    # and a status for each measure built from it.
+    left = db.whats_left(checklist_id) if can_edit else []
+    for measure in measures:
+        if measure["applicability"] == "Not Assessed":
+            measure["readiness"] = "Not marked yet"
+        elif any(i["checklist_measure_id"] == measure["checklist_measure_id"] for i in left):
+            measure["readiness"] = "Something missing"
+        else:
+            measure["readiness"] = "Ready"
     return render_template("checklist.html", checklist=checklist, measures=measures,
-                           can_edit=can_edit, can_review=can_review, open_id=open_id)
+                           can_edit=can_edit, can_review=can_review, open_id=open_id,
+                           left=left)
 
 
 def measure_or_404(checklist_measure_id):

@@ -548,7 +548,27 @@ This log is a graded part of CA2. It feeds the AI Fluency declaration (Delegatio
 - **Why:** it fixes the bug without changing the database or the whole-number rule.
 - **What I checked:** ran the tests on my computer (210 OK); opened an attic section's Edit page, checked the area showed without .0, and saved it unchanged.
 - **Decisions the AI made that I did not specify:** used the same helper for all four section edit forms, not only the attic one (only the attic stores its areas as decimals, so the others look the same as before).
-- **Commit:** [after commit]
+- **Commit:** 9ab6baa "Fix attic edit form refusing unchanged whole numbers, and AI log Entry 23"
+
+---
+
+### Entry 24: UI redesign Phase 5: what's left to do, and a status on each measure (Week 8)
+
+- **Date:** 2026-12-16
+- **Tool:** Claude (Opus 5.5)
+- **Task (why I used AI here):** this applies Phase 5 of the ChatGPT UI review, which is also my parked idea from Week 6: a list of what's still stopping the submit, and the confirm box only once nothing is missing. It had to follow the submit rules exactly.
+- **Prompt (verbatim; Claude suggested it and I pasted it back unchanged):**
+
+  ```text
+  Phase 5: on the checklist page, add a "What's left to do" list above Submit that names everything still stopping the submit (measures not marked yet, Applicable measures with no sections, sections with no photo of their own, Applicable measures with no photo), each with a link that opens that measure. Only show the Submit confirm box once nothing is left. Also show a status on each measure heading: Not marked yet, Something missing, or Ready. The list must follow exactly the same rules as submit_checklist, so make submit_checklist use the same check instead of keeping two copies. Add tests.
+  ```
+
+- **What it produced:** db.py has a new whats_left() that lists everything still stopping the submit. submit_checklist now uses it and keeps its old messages word for word. In templates/checklist.html there's a "What's left to do" list above Submit, and each line links to and opens its measure. Once the list is empty the page shows "Ready to submit" and the confirm box. There's a new readiness label in _ui.html (Not marked yet / Something missing / Ready). I added 10 new tests, including one that checks the list and Submit agree in six different states, and changed one old test (the confirm box test now uses a complete checklist). 220 tests in total.
+- **Decision:** Accepted
+- **Why:** it does what I asked, and because there's now only one copy of the rules, the list can't disagree with the Submit button.
+- **What I checked:** I ran the tests on my computer (220 OK), then ran the app and looked at the list, the links and the statuses.
+- **Decisions the AI made that I did not specify:** the statuses only show to the surveyor while they can still edit, so the Project Manager's view is unchanged. "Not marked yet" replaces the amber "Not Assessed" label rather than showing both. The list follows the order of the measures on the page, and inside each measure it goes mark, then section, then photos. The colours are green with a ✓ for Ready, red for Something missing, and amber for Not marked yet. An Applicable measure with no section and no photo shows two lines (add a section, add a photo), because those are two separate submit rules.
+- **Commit:** (filled in after the commit)
 
 ---
 

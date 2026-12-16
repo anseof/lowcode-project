@@ -813,3 +813,95 @@ class TestDeletePhoto(DatabaseTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestWhatsLeft(DatabaseTestCase):
+    """Week 8, Phase 5: whats_left lists everything submit_checklist checks, so the
+    checklist page and the Submit button always agree."""
+
+    def left(self, checklist):
+        return db.whats_left(checklist, db_path=self.db_path)
+
+    def rules(self, checklist):
+        return [(i["rule"], i["measure"], i["section"]) for i in self.left(checklist)]
+
+    def mark_rest(self, checklist, value="Not Applicable"):
+        for measure in db.list_measures(checklist, db_path=self.db_path):
+            if measure["applicability"] == "Not Assessed":
+                db.set_applicability(self.surveyor, measure["checklist_measure_id"], value,
+                                     db_path=self.db_path)
+
+    def test_nothing_left_when_ready(self):
+        self.assertEqual(self.left(self.ready_to_submit()), [])
+
+    def test_new_checklist_lists_every_measure_to_mark(self):
+        checklist = self.start()
+        self.assertEqual([r for r, _m, _s in self.rules(checklist)], ["unmarked"] * 4)
+
+    def test_applicable_measure_with_nothing_needs_a_section_and_a_photo(self):
+        checklist = self.start()
+        self.make_cavity_applicable(checklist)
+        self.mark_rest(checklist)
+        self.assertEqual(self.rules(checklist), [
+            ("section", "Cavity Wall Insulation", None),
+            ("photo", "Cavity Wall Insulation", None)])
+
+    def test_each_section_without_its_own_photo_is_named(self):
+        checklist = self.start()
+        ewi = self.make_ewi_applicable(checklist)
+        self.mark_rest(checklist)
+        db.add_ewi_area(self.surveyor, ewi, db_path=self.db_path, **GOOD_EWI)
+        second = {**GOOD_EWI, "area_name": "Extension"}
+        db.add_ewi_area(self.surveyor, ewi, db_path=self.db_path, **second)
+        db.add_photograph(self.surveyor, ewi, "photos/x.jpg", area_label=GOOD_EWI["area_name"],
+                          db_path=self.db_path)
+        self.assertEqual(self.rules(checklist), [
+            ("section_photo", "External Wall Insulation", "Extension")])
+
+    def test_list_and_submit_always_agree(self):
+        """In every state, submit works exactly when the list is empty, and when it's
+        refused the message names something on the list."""
+        def unmarked():
+            return self.start()
+
+        def no_photo_no_section():
+            checklist = self.start()
+            self.make_internal_applicable(checklist)
+            self.mark_rest(checklist)
+            return checklist
+
+        def photo_but_no_section():
+            checklist = self.start()
+            attic = self.make_attic_applicable(checklist)
+            self.mark_rest(checklist)
+            db.add_photograph(self.surveyor, attic, "photos/x.jpg", photo_caption="Hatch",
+                              db_path=self.db_path)
+            return checklist
+
+        def section_but_no_photo():
+            checklist = self.start()
+            cavity = self.make_cavity_applicable(checklist)
+            self.mark_rest(checklist)
+            db.add_cwi_area(self.surveyor, cavity, db_path=self.db_path, **GOOD_CAVITY)
+            return checklist
+
+        def all_not_applicable():
+            checklist = self.start()
+            self.mark_rest(checklist)
+            return checklist
+
+        for build in [unmarked, no_photo_no_section, photo_but_no_section,
+                      section_but_no_photo, all_not_applicable, self.ready_to_submit]:
+            with self.subTest(state=build.__name__):
+                checklist = build()
+                left = self.left(checklist)
+                if left:
+                    with self.assertRaises(db.RuleError) as caught:
+                        db.submit_checklist(self.surveyor, checklist, db_path=self.db_path)
+                    named = {i["section"] or i["measure"] for i in left}
+                    self.assertTrue(any(n in str(caught.exception) for n in named))
+                else:
+                    self.assertTrue(db.submit_checklist(self.surveyor, checklist,
+                                                        db_path=self.db_path))
+                self.tearDown()
+                self.setUp()

@@ -29,8 +29,11 @@
 <details id="measure-{{ m.checklist_measure_id }}" class="group {{ ui.card }} mb-6 scroll-mt-4" {% if is_open %}open{% endif %}>
   <summary class="flex cursor-pointer list-none items-center justify-between gap-3 rounded-md [&::-webkit-details-marker]:hidden {{ ui.focus }}">
     <h2 class="{{ ui.h3 }}">{{ m.measure }}</h2>
-    <span class="flex items-center gap-3">
-      <span class="sr-only">Answer: </span>{{ ui.applicability(m.applicability) }}
+    <span class="flex flex-wrap items-center justify-end gap-2 sm:gap-3">
+      {#- Week 8, Phase 5: the surveyor also sees whether the measure is ready to submit.
+          "Not marked yet" takes the place of "Not Assessed". -#}
+      {% if not can_edit or m.applicability != 'Not Assessed' %}<span class="sr-only">Answer: </span>{{ ui.applicability(m.applicability) }}{% endif %}
+      {% if can_edit %}<span class="sr-only">Status: </span>{{ ui.readiness(m.readiness) }}{% endif %}
       <span aria-hidden="true" class="text-xl text-brand-navy transition-transform group-open:rotate-180">▾</span>
     </span>
   </summary>
@@ -247,8 +250,24 @@
 {% endfor %}
 
 {% if can_edit %}
-<section class="{{ ui.card }}">
-  <p class="text-brand-muted">Submit when every measure is marked Applicable or Not Applicable. Only Applicable measures need sections and photos, and each of their sections needs a photo of its own.</p>
+<section class="{{ ui.card }}" aria-labelledby="submit-heading">
+  {#- Week 8, Phase 5: list what's still stopping the submit, each with a link that opens that
+      measure. The list comes from the same check submit_checklist uses, so the confirm box
+      only appears when Submit will work. -#}
+  {% if left %}
+  <h2 id="submit-heading" class="{{ ui.h3 }}">What's left to do</h2>
+  <p class="mt-1 text-brand-muted">You can submit once {{ 'this is' if left|length == 1 else 'these are' }} done.</p>
+  <ul class="mt-3 space-y-2">
+    {% for i in left %}
+    <li class="flex gap-2">
+      <span aria-hidden="true" class="text-amber-700">•</span>
+      <a class="{{ ui.link }}" href="{{ url_for('show_checklist', checklist_id=checklist.checklist_id, open=i.checklist_measure_id, _anchor='measure-' ~ i.checklist_measure_id) }}">{{ i.text }}</a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <h2 id="submit-heading" class="{{ ui.h3 }}">Ready to submit</h2>
+  <p class="mt-1 text-brand-muted">Every measure is marked, and every Applicable measure has its sections and photos.</p>
   {# Week 6 re-score: ask before submitting, since the surveyor can't change it afterwards. #}
   <details class="mt-3">
     <summary class="{{ ui.primary }} w-fit cursor-pointer list-none [&::-webkit-details-marker]:hidden">Submit for review</summary>
@@ -261,6 +280,7 @@
       </form>
     </div>
   </details>
+  {% endif %}
 </section>
 {% endif %}
 

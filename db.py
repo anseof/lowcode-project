@@ -863,10 +863,134 @@ def list_photographs(checklist_measure_id, db_path=None):
 
 # ---------------------------------------------------------------- review workflow
 
+# The four measures that are split into sections, in the order submit_checklist checks them:
+# (measure, word used in messages, SQL listing its sections with no photo of their own).
+# The section photo is matched by the photo's Section label (Week 6 testing: an extension is
+# really another attic, so each section needs its own photo).
+_SECTION_MEASURES = (
+    ("Attic Insulation", "attic",
+     "SELECT a.checklist_measure_id, a.area_name, "
+     "       NOT EXISTS (SELECT 1 FROM photograph AS p "
+     "                   WHERE p.checklist_measure_id = a.checklist_measure_id "
+     "                   AND p.area_label = a.area_name) AS no_photo "
+     "FROM attic_insulation_area AS a "
+     "JOIN checklist_measure AS m ON m.checklist_measure_id = a.checklist_measure_id "
+     "WHERE m.checklist_id = ? ORDER BY a.attic_area_id"),
+    ("Cavity Wall Insulation", "cavity wall",
+     "SELECT w.checklist_measure_id, w.area_name, "
+     "       NOT EXISTS (SELECT 1 FROM photograph AS p "
+     "                   WHERE p.checklist_measure_id = w.checklist_measure_id "
+     "                   AND p.area_label = w.area_name) AS no_photo "
+     "FROM cwi_area AS w "
+     "JOIN checklist_measure AS m ON m.checklist_measure_id = w.checklist_measure_id "
+     "WHERE m.checklist_id = ? ORDER BY w.cwi_area_id"),
+    ("External Wall Insulation", "external wall",
+     "SELECT e.checklist_measure_id, e.area_name, "
+     "       NOT EXISTS (SELECT 1 FROM photograph AS p "
+     "                   WHERE p.checklist_measure_id = e.checklist_measure_id "
+     "                   AND p.area_label = e.area_name) AS no_photo "
+     "FROM ewi_area AS e "
+     "JOIN checklist_measure AS m ON m.checklist_measure_id = e.checklist_measure_id "
+     "WHERE m.checklist_id = ? ORDER BY e.ewi_area_id"),
+    ("Internal Wall Insulation", "internal wall",
+     "SELECT i.checklist_measure_id, i.area_name, "
+     "       NOT EXISTS (SELECT 1 FROM photograph AS p "
+     "                   WHERE p.checklist_measure_id = i.checklist_measure_id "
+     "                   AND p.area_label = i.area_name) AS no_photo "
+     "FROM internal_area AS i "
+     "JOIN checklist_measure AS m ON m.checklist_measure_id = i.checklist_measure_id "
+     "WHERE m.checklist_id = ? ORDER BY i.internal_area_id"),
+)
+
+
+def _whats_left(conn, checklist_id):
+    """Business rule 5, as a list of everything still stopping this checklist being submitted.
+
+    Week 8, Phase 5: the checklist page shows this list and submit_checklist refuses while
+    it isn't empty, so the page and the Submit button can never disagree. Each item is a dict:
+    rule ("unmarked", "photo", "section" or "section_photo"), checklist_measure_id, measure,
+    section (the section's name, or None) and text (what to do, for the page).
+    Listed in page order; submit_checklist still checks the rules in its usual order.
+    """
+    measures = conn.execute(
+        "SELECT m.checklist_measure_id, m.measure, m.applicability, "
+        "       EXISTS (SELECT 1 FROM photograph AS p "
+        "               WHERE p.checklist_measure_id = m.checklist_measure_id) AS has_photo "
+        "FROM checklist_measure AS m WHERE m.checklist_id = ? ORDER BY m.checklist_measure_id",
+        (checklist_id,)).fetchall()
+    section_rows = {name: conn.execute(sql, (checklist_id,)).fetchall()
+                    for name, _word, sql in _SECTION_MEASURES}
+    has_sections = {row["checklist_measure_id"]
+                    for rows in section_rows.values() for row in rows}
+
+    def item(rule, m, text, section=None):
+        return {"rule": rule, "checklist_measure_id": m["checklist_measure_id"],
+                "measure": m["measure"], "section": section, "text": text}
+
+    left = []
+    for m in measures:
+        if m["applicability"] == "Not Assessed":
+            left.append(item("unmarked", m, f"Mark {m['measure']} as Applicable or Not Applicable."))
+    for m in measures:
+        # A measure with sections is covered by the section photo check instead, which names
+        # every section still needing a photo.
+        if (m["applicability"] == "Applicable" and not m["has_photo"]
+                and m["checklist_measure_id"] not in has_sections):
+            left.append(item("photo", m, f"Add at least one photo to {m['measure']}."))
+    by_id = {m["checklist_measure_id"]: m for m in measures}
+    for name, word, _sql in _SECTION_MEASURES:
+        for m in measures:
+            if (m["measure"] == name and m["applicability"] == "Applicable"
+                    and m["checklist_measure_id"] not in has_sections):
+                left.append(item("section", m, f"Add at least one {word} section to {name}."))
+        for row in section_rows[name]:
+            if row["no_photo"]:
+                left.append(item("section_photo", by_id[row["checklist_measure_id"]],
+                                 f"Add a photo of the {word} section {row['area_name']}.",
+                                 section=row["area_name"]))
+    # For the page: in the same order as the measures on it, and within a measure in the
+    # order the surveyor does things (mark it, add a section, then photos).
+    position = {m["checklist_measure_id"]: n for n, m in enumerate(measures)}
+    step = {"unmarked": 0, "section": 1, "photo": 2, "section_photo": 3}
+    left.sort(key=lambda i: (position[i["checklist_measure_id"]], step[i["rule"]]))
+    return left
+
+
+def whats_left(checklist_id, db_path=None):
+    """What's still stopping this checklist being submitted (see _whats_left)."""
+    with closing(get_connection(db_path)) as conn:
+        return _whats_left(conn, checklist_id)
+
+
+def _submit_refusal(left):
+    """The message submit_checklist shows, from the first rule still not met (same wording and
+    order as before Phase 5)."""
+    def names(rule, key, measure=None):
+        return [i[key] for i in left
+                if i["rule"] == rule and (measure is None or i["measure"] == measure)]
+    unmarked = names("unmarked", "measure")
+    if unmarked:
+        return "Mark every measure first. Still to do: " + ", ".join(unmarked) + "."
+    no_photo = names("photo", "measure")
+    if no_photo:
+        return "Add at least one photo for: " + ", ".join(no_photo) + "."
+    for name, word, _sql in _SECTION_MEASURES:
+        if names("section", "measure", name):
+            return (f"Add at least one {word} section before you submit: "
+                    f"{name} is marked Applicable but has no sections.")
+        missing = names("section_photo", "section", name)
+        if missing:
+            return (f"Each {word} section needs its own photo. Missing a photo: "
+                    + ", ".join(missing) + ". When you add a photo, pick its section "
+                    "in the Section box.")
+    return None
+
+
 def submit_checklist(surveyor_id, checklist_id, db_path=None):
     """Business rule 5: every measure marked, an Applicable attic, cavity wall, external wall
-    or internal wall has an area, every Applicable measure has a photo, and every attic,
-    cavity wall, external wall and internal wall area has a photo of its own.
+    or internal wall has a section, every Applicable measure has a photo, and every attic,
+    cavity wall, external wall and internal wall section has a photo of its own.
+    The rules themselves are in _whats_left, shared with the checklist page (Week 8, Phase 5).
     Returns False if there is no such checklist."""
     with closing(get_connection(db_path)) as conn, conn:
         checklist = conn.execute(
@@ -876,129 +1000,9 @@ def submit_checklist(surveyor_id, checklist_id, db_path=None):
         if checklist is None:
             return False
         _require_editable(checklist, surveyor_id)
-        unmarked = [r["measure"] for r in conn.execute(
-            "SELECT measure FROM checklist_measure "
-            "WHERE checklist_id = ? AND applicability = 'Not Assessed' ORDER BY checklist_measure_id",
-            (checklist_id,))]
-        if unmarked:
-            raise RuleError("Mark every measure first. Still to do: " + ", ".join(unmarked) + ".")
-        no_photo = [r["measure"] for r in conn.execute(
-            "SELECT m.measure FROM checklist_measure AS m "
-            "WHERE m.checklist_id = ? AND m.applicability = 'Applicable' "
-            "AND NOT EXISTS (SELECT 1 FROM photograph AS p "
-            "                WHERE p.checklist_measure_id = m.checklist_measure_id) "
-            # A measure with areas is covered by the per-area checks below, which name
-            # every area still needing a photo in one message.
-            "AND NOT EXISTS (SELECT 1 FROM attic_insulation_area AS a "
-            "                WHERE a.checklist_measure_id = m.checklist_measure_id) "
-            "AND NOT EXISTS (SELECT 1 FROM cwi_area AS w "
-            "                WHERE w.checklist_measure_id = m.checklist_measure_id) "
-            "AND NOT EXISTS (SELECT 1 FROM ewi_area AS e "
-            "                WHERE e.checklist_measure_id = m.checklist_measure_id) "
-            "AND NOT EXISTS (SELECT 1 FROM internal_area AS i "
-            "                WHERE i.checklist_measure_id = m.checklist_measure_id) "
-            "ORDER BY m.checklist_measure_id",
-            (checklist_id,))]
-        if no_photo:
-            raise RuleError("Add at least one photo for: " + ", ".join(no_photo) + ".")
-        # Week 6 review: an Applicable attic needs at least one attic area.
-        attic_without_area = conn.execute(
-            "SELECT 1 FROM checklist_measure AS m "
-            "WHERE m.checklist_id = ? AND m.measure = 'Attic Insulation' "
-            "AND m.applicability = 'Applicable' "
-            "AND NOT EXISTS (SELECT 1 FROM attic_insulation_area AS a "
-            "                WHERE a.checklist_measure_id = m.checklist_measure_id)",
-            (checklist_id,)).fetchone()
-        if attic_without_area:
-            raise RuleError("Add at least one attic section before you submit: "
-                            "Attic Insulation is marked Applicable but has no sections.")
-        # Week 6 testing: an extension is really another attic, so each area needs its own
-        # photo, matched by the photo's Area label.
-        area_without_photo = [r["area_name"] for r in conn.execute(
-            "SELECT a.area_name FROM attic_insulation_area AS a "
-            "JOIN checklist_measure AS m ON m.checklist_measure_id = a.checklist_measure_id "
-            "WHERE m.checklist_id = ? "
-            "AND NOT EXISTS (SELECT 1 FROM photograph AS p "
-            "                WHERE p.checklist_measure_id = a.checklist_measure_id "
-            "                AND p.area_label = a.area_name) "
-            "ORDER BY a.attic_area_id",
-            (checklist_id,))]
-        if area_without_photo:
-            raise RuleError("Each attic section needs its own photo. Missing a photo: "
-                            + ", ".join(area_without_photo) + ". When you add a photo, pick its section "
-                            "in the Section box.")
-        # Phase 2: the same two checks for cavity walls (Seona, 10 Dec).
-        cavity_without_area = conn.execute(
-            "SELECT 1 FROM checklist_measure AS m "
-            "WHERE m.checklist_id = ? AND m.measure = 'Cavity Wall Insulation' "
-            "AND m.applicability = 'Applicable' "
-            "AND NOT EXISTS (SELECT 1 FROM cwi_area AS w "
-            "                WHERE w.checklist_measure_id = m.checklist_measure_id)",
-            (checklist_id,)).fetchone()
-        if cavity_without_area:
-            raise RuleError("Add at least one cavity wall section before you submit: "
-                            "Cavity Wall Insulation is marked Applicable but has no sections.")
-        wall_without_photo = [r["area_name"] for r in conn.execute(
-            "SELECT w.area_name FROM cwi_area AS w "
-            "JOIN checklist_measure AS m ON m.checklist_measure_id = w.checklist_measure_id "
-            "WHERE m.checklist_id = ? "
-            "AND NOT EXISTS (SELECT 1 FROM photograph AS p "
-            "                WHERE p.checklist_measure_id = w.checklist_measure_id "
-            "                AND p.area_label = w.area_name) "
-            "ORDER BY w.cwi_area_id",
-            (checklist_id,))]
-        if wall_without_photo:
-            raise RuleError("Each cavity wall section needs its own photo. Missing a photo: "
-                            + ", ".join(wall_without_photo) + ". When you add a photo, pick its section "
-                            "in the Section box.")
-        # Phase 3: the same two checks for external walls (Seona, 10 Dec).
-        ewi_without_area = conn.execute(
-            "SELECT 1 FROM checklist_measure AS m "
-            "WHERE m.checklist_id = ? AND m.measure = 'External Wall Insulation' "
-            "AND m.applicability = 'Applicable' "
-            "AND NOT EXISTS (SELECT 1 FROM ewi_area AS e "
-            "                WHERE e.checklist_measure_id = m.checklist_measure_id)",
-            (checklist_id,)).fetchone()
-        if ewi_without_area:
-            raise RuleError("Add at least one external wall section before you submit: "
-                            "External Wall Insulation is marked Applicable but has no sections.")
-        external_without_photo = [r["area_name"] for r in conn.execute(
-            "SELECT e.area_name FROM ewi_area AS e "
-            "JOIN checklist_measure AS m ON m.checklist_measure_id = e.checklist_measure_id "
-            "WHERE m.checklist_id = ? "
-            "AND NOT EXISTS (SELECT 1 FROM photograph AS p "
-            "                WHERE p.checklist_measure_id = e.checklist_measure_id "
-            "                AND p.area_label = e.area_name) "
-            "ORDER BY e.ewi_area_id",
-            (checklist_id,))]
-        if external_without_photo:
-            raise RuleError("Each external wall section needs its own photo. Missing a photo: "
-                            + ", ".join(external_without_photo) + ". When you add a photo, pick its section "
-                            "in the Section box.")
-        # Phase 3: the same two checks for internal walls (Seona, 11 Dec).
-        internal_without_area = conn.execute(
-            "SELECT 1 FROM checklist_measure AS m "
-            "WHERE m.checklist_id = ? AND m.measure = 'Internal Wall Insulation' "
-            "AND m.applicability = 'Applicable' "
-            "AND NOT EXISTS (SELECT 1 FROM internal_area AS i "
-            "                WHERE i.checklist_measure_id = m.checklist_measure_id)",
-            (checklist_id,)).fetchone()
-        if internal_without_area:
-            raise RuleError("Add at least one internal wall section before you submit: "
-                            "Internal Wall Insulation is marked Applicable but has no sections.")
-        inside_without_photo = [r["area_name"] for r in conn.execute(
-            "SELECT i.area_name FROM internal_area AS i "
-            "JOIN checklist_measure AS m ON m.checklist_measure_id = i.checklist_measure_id "
-            "WHERE m.checklist_id = ? "
-            "AND NOT EXISTS (SELECT 1 FROM photograph AS p "
-            "                WHERE p.checklist_measure_id = i.checklist_measure_id "
-            "                AND p.area_label = i.area_name) "
-            "ORDER BY i.internal_area_id",
-            (checklist_id,))]
-        if inside_without_photo:
-            raise RuleError("Each internal wall section needs its own photo. Missing a photo: "
-                            + ", ".join(inside_without_photo) + ". When you add a photo, pick its section "
-                            "in the Section box.")
+        left = _whats_left(conn, checklist_id)
+        if left:
+            raise RuleError(_submit_refusal(left))
         conn.execute(
             "UPDATE house_checklist SET status = 'Submitted' WHERE checklist_id = ?",
             (checklist_id,),
