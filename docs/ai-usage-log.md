@@ -429,6 +429,31 @@ This log is a graded part of CA2. It feeds the AI Fluency declaration (Delegatio
 - **Why:** it matched my prompt and the colours pass contrast checks. The other pages still have their old grey and blue classes, which come in Phases 2 and 3.
 - **What I checked:** the tests (205 OK); restarted the app and looked at the login, properties and checklist pages; compared the before and after screenshots at phone and desktop width.
 - **Decisions the AI made that I did not specify:** a darker navy (#0A1B4D) for hover; colour names such as brand-navy and brand-teal; a white focus ring on the navy header; the Log out button outlined in white; a teal line on top of the login card.
+- **Commit:** 5fdad5f "UI redesign Phase 1: brand colours, navy header, login card, mock-ups and AI log Entry 18"
+
+---
+
+### Entry 19: UI redesign Phase 2: property cards (Week 8)
+
+- **Date:** 2026-12-16
+- **Tool:** Claude (Opus 5.5)
+- **Task (why I used AI here):** applying Phase 2 of the ChatGPT UI review: restyling the property cards with my brand colours and making the checklist status links look clickable.
+- **Prompt (verbatim):**
+
+  ```text
+  Start Phase 2 of the ChatGPT UI review on feature/ui-redesign.
+  Restyle the property cards in index.html using the Phase 1 brand colours: reference in navy, address and Eircode below, the stage on its own line, then a thin divider above the Pre Works / Post Works row.
+  Make the checklist status links look clickable (a › after the status, like the mock-up) without making the whole card a link.
+  Swap the remaining old grey and blue classes in index.html, property_form.html and error.html for the brand ones.
+  Keep the PM "Waiting for your review" section, Add property, Change stage and Archive exactly as they work now. No search box.
+  Don't change routes, field names, rules or wording. Run the tests and show me before and after screenshots.
+  ```
+
+- **What it produced:** templates/index.html (navy reference, Eircode under the address, stage on its own line, divider above Pre Works / Post Works, "Draft ›" style links); templates/_ui.html (the status pill can add a ›); templates/property_form.html (brand grey). error.html had no old colours. Before and after screenshots in docs/portfolio/img/.
+- **Decision:** Modified
+- **Why:** while checking it I saw the submit line on the checklist page listed all four area types, which suggests a house needs every insulation type. I changed it to say only Applicable measures need sections and photos. I also decided to rename "area" to "section" for the part of the house, so "area" only means the m² figure (next step).
+- **What I checked:** the tests (205 OK); restarted the app and looked at the properties page as surveyor and PM; compared before and after screenshots at phone and desktop width.
+- **Decisions the AI made that I did not specify:** changed _ui.html for the ›; the › is hidden from screen readers (they already hear "open Pre Works checklist"); stage value in bold navy; pale navy divider; pills darken slightly on hover; suggested the word "section".
 - **Commit:** [after commit]
 
 ---
