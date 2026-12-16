@@ -1,0 +1,15 @@
+# Keep these out of the image (smaller, and no secrets or local data inside)
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.env
+.git/
+*.db
+instance/
+docs/
+*.zip
+# Course folders (Week 1, week 4 ...): lecturer material, not part of the app
+Week*
+week*
