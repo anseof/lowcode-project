@@ -528,6 +528,26 @@ This log is a graded part of CA2. It feeds the AI Fluency declaration (Delegatio
 - **Why:** it matched my prompt, and I agreed the new wording before it was changed.
 - **What I checked:** ran the tests on my computer (209 OK); ran the app and tried saving, removing and adding photos; read the new messages.
 - **Decisions the AI made that I did not specify:** which measures start open (surveyor: any not marked yet; Project Manager: every Applicable one); moving the Done/Problem message into the opened measure so it isn't out of sight at the top; the answer as a small coloured label on each box (Not Assessed amber) with a ▾ arrow; removing the separate "Applicability:" line on the Project Manager's view because the box heading shows it. It also found that saving the attic edit form without changing anything is refused, because the area shows as "48.0" (not changed yet).
+- **Commit:** cb5cc87 "UI redesign Phase 4: collapsible measures, back to the same measure after saving, clearer wording, and AI log Entry 22"
+
+---
+
+### Entry 23: Fix the attic edit form refusing unchanged numbers (Week 8)
+
+- **Date:** 2026-12-16
+- **Tool:** Claude (Opus 5.5)
+- **Task (why I used AI here):** fixing a bug Claude found while testing Phase 4: the attic edit form showed the area as "48.0", so saving it without changing anything was refused as not a whole number.
+- **Prompt (verbatim, a reply to Claude offering to fix the bug):**
+
+  ```text
+  yes fix that bug
+  ```
+
+- **What it produced:** app.py: the four section edit forms now fill in their numbers with a new form_from_record() helper, which shows a whole number without the .0. One new test that fails before the fix and passes after (210).
+- **Decision:** Accepted
+- **Why:** it fixes the bug without changing the database or the whole-number rule.
+- **What I checked:** ran the tests on my computer (210 OK); opened an attic section's Edit page, checked the area showed without .0, and saved it unchanged.
+- **Decisions the AI made that I did not specify:** used the same helper for all four section edit forms, not only the attic one (only the attic stores its areas as decimals, so the others look the same as before).
 - **Commit:** [after commit]
 
 ---

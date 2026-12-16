@@ -703,5 +703,22 @@ class TestWeek8Phase4(WebTestCase):
         self.assertFalse(self.is_open(page, cavity))
 
 
+class TestAtticEditKeepsWholeNumbers(WebTestCase):
+    """Week 8 bug: the attic edit form showed 48.0, so saving it unchanged was refused."""
+
+    def test_attic_edit_saves_unchanged(self):
+        self.as_surveyor()
+        checklist = self.start()
+        attic = self.make_attic_applicable(checklist)
+        db.add_attic_area(self.surveyor, attic, **GOOD_ATTIC)
+        area = db.list_attic_areas(attic)[0]["attic_area_id"]
+        page = self.client.get(f"/attic/{area}/edit").data.decode()
+        self.assertIn('value="48"', page)
+        self.assertNotIn('value="48.0"', page)
+        form = {**GOOD_ATTIC, "attic_insulation_m2": "48"}  # what the browser now sends back
+        response = self.client.post(f"/attic/{area}/edit", data=form)
+        self.assertEqual(response.status_code, 302, "saving without changes works")
+
+
 if __name__ == "__main__":
     unittest.main()

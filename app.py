@@ -218,6 +218,22 @@ def measure_or_404(checklist_measure_id):
     return measure
 
 
+def form_from_record(record):
+    """A saved section as form values, for its edit page.
+
+    The attic areas are stored as REAL, so 48 comes back as 48.0. Shown like that, the
+    whole-number check refused the form even when nothing was changed (Week 8 bug), so a
+    whole number is shown without the .0.
+    """
+    def text(value):
+        if value is None:
+            return ""
+        if isinstance(value, float) and value.is_integer():
+            return str(int(value))
+        return str(value)
+    return {key: text(value) for key, value in record.items()}
+
+
 def back_to_measure(measure):
     """Back to the checklist with this measure's box open and scrolled to (Week 8, Phase 4).
 
@@ -379,7 +395,7 @@ def edit_attic_area(area_id):
         flash(error, "error")
         return render_template("attic_form.html", form=request.form, measure=measure, area=area,
                                checklist=checklist), 400
-    form = {k: ("" if v is None else str(v)) for k, v in area.items()}
+    form = form_from_record(area)
     return render_template("attic_form.html", form=form, measure=measure, area=area,
                            checklist=checklist)
 
@@ -471,7 +487,7 @@ def edit_cwi_area(area_id):
         flash(error, "error")
         return render_template("cavity_form.html", form=request.form, measure=measure, area=area,
                                checklist=checklist), 400
-    form = {k: ("" if v is None else str(v)) for k, v in area.items()}
+    form = form_from_record(area)
     return render_template("cavity_form.html", form=form, measure=measure, area=area,
                            checklist=checklist)
 
@@ -561,7 +577,7 @@ def edit_ewi_area(area_id):
             return back_to_measure(measure)
         flash(error, "error")
         return render_ewi_form(measure, area, request.form, 400)
-    form = {k: ("" if v is None else str(v)) for k, v in area.items()}
+    form = form_from_record(area)
     return render_ewi_form(measure, area, form)
 
 
@@ -650,7 +666,7 @@ def edit_internal_area(area_id):
             return back_to_measure(measure)
         flash(error, "error")
         return render_internal_form(measure, area, request.form, 400)
-    form = {k: ("" if v is None else str(v)) for k, v in area.items()}
+    form = form_from_record(area)
     return render_internal_form(measure, area, form)
 
 
