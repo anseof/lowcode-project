@@ -476,6 +476,31 @@ This log is a graded part of CA2. It feeds the AI Fluency declaration (Delegatio
 - **Why:** the before and after list read well, and the m² labels still say "area".
 - **What I checked:** read the before and after list; the tests (205 OK); restarted the app and looked at the forms and the checklist page.
 - **Decisions the AI made that I did not specify:** the m² label is now the same on all four forms ("Area of this section (m²)"); "a Section" instead of "an Area" in the photo message; code comments and docs/data-model.md left alone; the database's own back-up messages still say "Area name" because changing them needs a new migration.
+- **Commit:** 74c3fbb "Rename area to section in everything the user sees, and AI log Entry 20"
+
+---
+
+### Entry 21: UI redesign Phase 3: section forms and summaries (Week 8)
+
+- **Date:** 2026-12-16
+- **Tool:** Claude (Opus 5.5)
+- **Task (why I used AI here):** applying Phase 3 of the ChatGPT UI review: grouping the four section forms into boxes, one style for every Yes/No answer, and easier-to-read section summaries on the checklist page.
+- **Prompt (verbatim):**
+
+  ```text
+  Start Phase 3 of the ChatGPT UI review on feature/ui-redesign.
+  On the four section forms (attic, cavity wall, external wall, internal wall), group the fields into white boxes with navy headings: "Section and measurements", "Ventilation" (attic: "Ventilation and associated works"), the existing wall finish on the external wall form, and "Notes (optional)".
+  Make the Yes/No questions and the external wall finish choices one shared style: pale teal with a navy border when picked, white with a grey border when not, keeping the real radio buttons.
+  On the checklist page, make the section summaries easier to read: the m² and mm figures bigger in navy, and the Yes/No answers as small labelled rows. Keep Edit and Remove as they are.
+  Swap the remaining old grey and blue classes in those five templates for the brand ones.
+  Don't change routes, field names, rules or wording, and don't pre-pick any answers. Run the tests and show me before and after screenshots.
+  ```
+
+- **What it produced:** shared box, answer style, Yes/No question and summary pieces in templates/_ui.html; the four section forms grouped into "Section and measurements", "Ventilation" (attic: "Ventilation and associated works"), "Existing wall finish" and "Notes (optional)" boxes; big navy m² and mm figures and Yes/No rows in the section summaries in templates/checklist.html; no old grey or blue colours left in those five templates. Before and after screenshots in docs/portfolio/img/.
+- **Decision:** Accepted
+- **Why:** it matched my prompt, nothing is pre-picked, and the field names and wording are unchanged.
+- **What I checked:** ran the tests on my computer (205 OK); restarted the app and looked at the checklist page and the section forms; compared before and after screenshots.
+- **Decisions the AI made that I did not specify:** shared pieces in _ui.html so the Yes/No code is written once; wall finish choices 3 per row instead of 5 on wider screens; help line in a pale navy panel and the page title no longer in a white card; photo upload and Submit confirm box in brand colours. It also spotted that the attic edit form shows "55.0" instead of "55" (not changed).
 - **Commit:** [after commit]
 
 ---

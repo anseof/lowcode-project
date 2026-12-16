@@ -31,6 +31,33 @@
 {% set h2 = "text-2xl font-bold text-brand-navy" %}
 {% set h3 = "text-lg font-semibold text-brand-navy" %}
 
+{#- Section forms (Week 8, Phase 3): each group of questions sits in its own white box. -#}
+{% set box = "rounded-lg border border-brand-navy-pale bg-white p-4 shadow-sm sm:p-6" %}
+{% set box_heading = "text-lg font-bold text-brand-navy" %}
+{#- One style for every Yes/No answer and the wall finish choices: pale teal with a navy border
+    when picked, white with a grey border when not. The border is always 2px so nothing shifts. -#}
+{% set option = "flex flex-1 cursor-pointer items-center gap-2 rounded-md border-2 border-brand-line bg-white px-4 py-2.5 text-brand-ink hover:bg-brand-navy-pale has-[:checked]:border-brand-navy has-[:checked]:bg-brand-teal-pale has-[:checked]:font-semibold has-[:checked]:text-brand-navy" %}
+{% set radio = "size-5 accent-brand-navy " ~ focus %}
+
+{#- A Yes/No question with real radio buttons. Nothing is picked until the surveyor picks it. -#}
+{% macro yes_no(name, question, value) -%}
+<fieldset>
+  <legend class="{{ label }}">{{ question }}</legend>
+  <div class="mt-1 flex gap-3">
+    <label class="{{ option }}"><input type="radio" name="{{ name }}" value="1" {% if value == '1' %}checked{% endif %} required class="{{ radio }}"> Yes</label>
+    <label class="{{ option }}"><input type="radio" name="{{ name }}" value="0" {% if value == '0' %}checked{% endif %} class="{{ radio }}"> No</label>
+  </div>
+</fieldset>
+{%- endmacro %}
+
+{#- Section summaries on the checklist page: big navy figures, then small labelled rows. -#}
+{% macro figure(name, value) -%}
+<div><dt class="text-sm text-brand-muted">{{ name }}</dt><dd class="text-2xl font-bold text-brand-navy">{{ value }}</dd></div>
+{%- endmacro %}
+{% macro answer(name, value) -%}
+<div class="flex justify-between gap-4 py-1.5"><dt class="text-brand-muted">{{ name }}</dt><dd class="font-semibold text-brand-ink">{{ value }}</dd></div>
+{%- endmacro %}
+
 {#- Status pill: the colour helps, the word does the work (spec: colour is never the only signal). -#}
 {#- more=True adds a › to show the pill opens something (Week 8, property cards). -#}
 {% macro pill(status, more=False) -%}

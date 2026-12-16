@@ -9,7 +9,7 @@
     <h1 class="{{ ui.h2 }}">{{ checklist.property_reference }}: {{ checklist.inspection_type }} checklist</h1>
     <p><span class="sr-only">Status: </span>{{ ui.pill(checklist.status) }}</p>
   </div>
-  <p class="mt-1 text-slate-700">{{ checklist.address }} · Surveyor: {{ checklist.surveyor_name }} · Started {{ checklist.survey_date }}</p>
+  <p class="mt-1 text-brand-muted">{{ checklist.address }} · Surveyor: {{ checklist.surveyor_name }} · Started {{ checklist.survey_date }}</p>
   {% if checklist.review_comments %}
   <p class="mt-3 rounded-md border border-amber-700 bg-amber-50 p-3 text-amber-950"><strong>Project Manager's comments:</strong> {{ checklist.review_comments }}</p>
   {% endif %}
@@ -22,7 +22,7 @@
   {% if can_edit %}
   <form method="post" action="{{ url_for('set_applicability', measure_id=m.checklist_measure_id) }}" class="mt-3">
     <fieldset>
-      <legend class="{{ ui.label }}">Is {{ m.measure|lower }} applicable? <span class="font-normal text-slate-700">(now: {{ m.applicability }})</span></legend>
+      <legend class="{{ ui.label }}">Is {{ m.measure|lower }} applicable? <span class="font-normal text-brand-muted">(now: {{ m.applicability }})</span></legend>
       <p class="{{ ui.help }}">{{ ui.measure_help.get(m.measure, '') }}</p>
       <div class="mt-2 flex gap-3">
         {% for a in ['Applicable', 'Not Applicable'] %}
@@ -38,23 +38,25 @@
 
   {# 2. The areas #}
   {% if m.measure == 'Attic Insulation' and m.applicability == 'Applicable' %}
-  <h3 class="mt-6 font-semibold">Attic sections</h3>
+  <h3 class="mt-6 font-semibold text-brand-navy">Attic sections</h3>
   {% if m.areas %}
   <ul class="mt-2 space-y-3">
     {% for a in m.areas %}
-    <li class="rounded-md border border-slate-300 p-3">
-      <p class="font-semibold">{{ a.area_name }}</p>
-      <dl class="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
-        <div><dt class="text-slate-700">Attic area</dt><dd>{{ a.attic_insulation_m2|int }} m²</dd></div>
-        <div><dt class="text-slate-700">Existing depth</dt><dd>{{ a.existing_attic_depth_mm }} mm</dd></div>
-        {% if a.sloping_ceiling_insulation_m2 %}<div><dt class="text-slate-700">Sloping ceiling</dt><dd>{{ a.sloping_ceiling_insulation_m2|int }} m²</dd></div>{% endif %}
-        {% if a.flat_roof_insulation_m2 %}<div><dt class="text-slate-700">Flat roof</dt><dd>{{ a.flat_roof_insulation_m2|int }} m²</dd></div>{% endif %}
-        <div><dt class="text-slate-700">Roof vents</dt><dd>{{ 'Yes' if a.roof_vents_required else 'No' }}</dd></div>
-        <div><dt class="text-slate-700">Soffit vents</dt><dd>{{ 'Yes' if a.soffit_vents_required else 'No' }}</dd></div>
-        <div><dt class="text-slate-700">Tiles lifted</dt><dd>{{ 'Yes' if a.tiles_to_be_lifted else 'No' }}</dd></div>
-        <div><dt class="text-slate-700">Hatch cut</dt><dd>{{ 'Yes' if a.attic_hatch_to_be_cut else 'No' }}</dd></div>
+    <li class="rounded-md border border-brand-navy-pale bg-white p-4">
+      <p class="text-lg font-semibold text-brand-navy">{{ a.area_name }}</p>
+      <dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
+        {{ ui.figure('Attic area', a.attic_insulation_m2|int ~ ' m²') }}
+        {{ ui.figure('Existing depth', a.existing_attic_depth_mm ~ ' mm') }}
+        {% if a.sloping_ceiling_insulation_m2 %}{{ ui.figure('Sloping ceiling', a.sloping_ceiling_insulation_m2|int ~ ' m²') }}{% endif %}
+        {% if a.flat_roof_insulation_m2 %}{{ ui.figure('Flat roof', a.flat_roof_insulation_m2|int ~ ' m²') }}{% endif %}
       </dl>
-      {% if a.attic_notes %}<p class="mt-2 text-sm"><span class="text-slate-700">Notes:</span> {{ a.attic_notes }}</p>{% endif %}
+      <dl class="mt-3 divide-y divide-brand-navy-pale border-t border-brand-navy-pale text-sm sm:max-w-sm">
+        {{ ui.answer('Roof vents', 'Yes' if a.roof_vents_required else 'No') }}
+        {{ ui.answer('Soffit vents', 'Yes' if a.soffit_vents_required else 'No') }}
+        {{ ui.answer('Tiles lifted', 'Yes' if a.tiles_to_be_lifted else 'No') }}
+        {{ ui.answer('Hatch cut', 'Yes' if a.attic_hatch_to_be_cut else 'No') }}
+      </dl>
+      {% if a.attic_notes %}<p class="mt-3 text-sm"><span class="text-brand-muted">Notes:</span> {{ a.attic_notes }}</p>{% endif %}
       {% if can_edit %}
       <div class="mt-3 flex flex-wrap gap-2">
         <a class="{{ ui.small }}" href="{{ url_for('edit_attic_area', area_id=a.attic_area_id) }}">Edit {{ a.area_name }}</a>
@@ -68,24 +70,26 @@
   </ul>
   {% if can_edit %}<p class="mt-3"><a class="{{ ui.small }}" href="{{ url_for('new_attic_area', measure_id=m.checklist_measure_id) }}">Add another section (e.g. extension)</a></p>{% endif %}
   {% else %}
-  <p class="mt-2 text-slate-700">No attic sections yet.</p>
+  <p class="mt-2 text-brand-muted">No attic sections yet.</p>
   {% if can_edit %}<p class="mt-3"><a class="{{ ui.secondary }}" href="{{ url_for('new_attic_area', measure_id=m.checklist_measure_id) }}">Fill in the attic section</a></p>{% endif %}
   {% endif %}
   {% elif m.measure == 'Cavity Wall Insulation' and m.applicability == 'Applicable' %}
-  <h3 class="mt-6 font-semibold">Cavity wall sections</h3>
+  <h3 class="mt-6 font-semibold text-brand-navy">Cavity wall sections</h3>
   {% if m.areas %}
   <ul class="mt-2 space-y-3">
     {% for a in m.areas %}
-    <li class="rounded-md border border-slate-300 p-3">
-      <p class="font-semibold">{{ a.area_name }}</p>
-      <dl class="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-5">
-        <div><dt class="text-slate-700">Cavity wall area</dt><dd>{{ a.cavity_insulation_m2 }} m²</dd></div>
-        <div><dt class="text-slate-700">Cavity depth</dt><dd>{{ a.cavity_depth_mm }} mm</dd></div>
-        <div><dt class="text-slate-700">Core vents</dt><dd>{{ 'Yes' if a.cavity_core_vents_required else 'No' }}</dd></div>
-        <div><dt class="text-slate-700">Vent covers</dt><dd>{{ 'Yes' if a.cavity_vent_covers_required else 'No' }}</dd></div>
-        <div><dt class="text-slate-700">Mechanical fans</dt><dd>{{ 'Yes' if a.cavity_mechanical_fans_required else 'No' }}</dd></div>
+    <li class="rounded-md border border-brand-navy-pale bg-white p-4">
+      <p class="text-lg font-semibold text-brand-navy">{{ a.area_name }}</p>
+      <dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
+        {{ ui.figure('Cavity wall area', a.cavity_insulation_m2 ~ ' m²') }}
+        {{ ui.figure('Cavity depth', a.cavity_depth_mm ~ ' mm') }}
       </dl>
-      {% if a.cavity_notes %}<p class="mt-2 text-sm"><span class="text-slate-700">Notes:</span> {{ a.cavity_notes }}</p>{% endif %}
+      <dl class="mt-3 divide-y divide-brand-navy-pale border-t border-brand-navy-pale text-sm sm:max-w-sm">
+        {{ ui.answer('Core vents', 'Yes' if a.cavity_core_vents_required else 'No') }}
+        {{ ui.answer('Vent covers', 'Yes' if a.cavity_vent_covers_required else 'No') }}
+        {{ ui.answer('Mechanical fans', 'Yes' if a.cavity_mechanical_fans_required else 'No') }}
+      </dl>
+      {% if a.cavity_notes %}<p class="mt-3 text-sm"><span class="text-brand-muted">Notes:</span> {{ a.cavity_notes }}</p>{% endif %}
       {% if can_edit %}
       <div class="mt-3 flex flex-wrap gap-2">
         <a class="{{ ui.small }}" href="{{ url_for('edit_cwi_area', area_id=a.cwi_area_id) }}">Edit {{ a.area_name }}</a>
@@ -99,22 +103,24 @@
   </ul>
   {% if can_edit %}<p class="mt-3"><a class="{{ ui.small }}" href="{{ url_for('new_cwi_area', measure_id=m.checklist_measure_id) }}">Add another wall section</a></p>{% endif %}
   {% else %}
-  <p class="mt-2 text-slate-700">No cavity wall sections yet.</p>
+  <p class="mt-2 text-brand-muted">No cavity wall sections yet.</p>
   {% if can_edit %}<p class="mt-3"><a class="{{ ui.secondary }}" href="{{ url_for('new_cwi_area', measure_id=m.checklist_measure_id) }}">Fill in the cavity wall section</a></p>{% endif %}
   {% endif %}
   {% elif m.measure == 'External Wall Insulation' and m.applicability == 'Applicable' %}
-  <h3 class="mt-6 font-semibold">External wall sections</h3>
+  <h3 class="mt-6 font-semibold text-brand-navy">External wall sections</h3>
   {% if m.areas %}
   <ul class="mt-2 space-y-3">
     {% for a in m.areas %}
-    <li class="rounded-md border border-slate-300 p-3">
-      <p class="font-semibold">{{ a.area_name }}</p>
-      <dl class="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-3">
-        <div><dt class="text-slate-700">External wall area</dt><dd>{{ a.external_insulation_m2 }} m²</dd></div>
-        <div><dt class="text-slate-700">Wall finish</dt><dd>{{ a.existing_external_wall_finish }}{% if a.other_external_wall_finish %}: {{ a.other_external_wall_finish }}{% endif %}</dd></div>
-        <div><dt class="text-slate-700">Core vents</dt><dd>{{ 'Yes' if a.external_core_vents_required else 'No' }}</dd></div>
+    <li class="rounded-md border border-brand-navy-pale bg-white p-4">
+      <p class="text-lg font-semibold text-brand-navy">{{ a.area_name }}</p>
+      <dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
+        {{ ui.figure('External wall area', a.external_insulation_m2 ~ ' m²') }}
       </dl>
-      {% if a.external_insulation_notes %}<p class="mt-2 text-sm"><span class="text-slate-700">Notes:</span> {{ a.external_insulation_notes }}</p>{% endif %}
+      <dl class="mt-3 divide-y divide-brand-navy-pale border-t border-brand-navy-pale text-sm sm:max-w-sm">
+        {{ ui.answer('Wall finish', a.existing_external_wall_finish ~ (': ' ~ a.other_external_wall_finish if a.other_external_wall_finish else '')) }}
+        {{ ui.answer('Core vents', 'Yes' if a.external_core_vents_required else 'No') }}
+      </dl>
+      {% if a.external_insulation_notes %}<p class="mt-3 text-sm"><span class="text-brand-muted">Notes:</span> {{ a.external_insulation_notes }}</p>{% endif %}
       {% if can_edit %}
       <div class="mt-3 flex flex-wrap gap-2">
         <a class="{{ ui.small }}" href="{{ url_for('edit_ewi_area', area_id=a.ewi_area_id) }}">Edit {{ a.area_name }}</a>
@@ -128,23 +134,25 @@
   </ul>
   {% if can_edit %}<p class="mt-3"><a class="{{ ui.small }}" href="{{ url_for('new_ewi_area', measure_id=m.checklist_measure_id) }}">Add another wall section</a></p>{% endif %}
   {% else %}
-  <p class="mt-2 text-slate-700">No external wall sections yet.</p>
+  <p class="mt-2 text-brand-muted">No external wall sections yet.</p>
   {% if can_edit %}<p class="mt-3"><a class="{{ ui.secondary }}" href="{{ url_for('new_ewi_area', measure_id=m.checklist_measure_id) }}">Fill in the external wall section</a></p>{% endif %}
   {% endif %}
   {% elif m.measure == 'Internal Wall Insulation' and m.applicability == 'Applicable' %}
-  <h3 class="mt-6 font-semibold">Internal wall sections</h3>
+  <h3 class="mt-6 font-semibold text-brand-navy">Internal wall sections</h3>
   {% if m.areas %}
   <ul class="mt-2 space-y-3">
     {% for a in m.areas %}
-    <li class="rounded-md border border-slate-300 p-3">
-      <p class="font-semibold">{{ a.area_name }}</p>
-      <dl class="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-3">
-        <div><dt class="text-slate-700">Internal wall area</dt><dd>{{ a.internal_insulation_m2 }} m²</dd></div>
-        <div><dt class="text-slate-700">Core vents</dt><dd>{{ 'Yes' if a.internal_core_vents_required else 'No' }}</dd></div>
-        <div><dt class="text-slate-700">Vent covers</dt><dd>{{ 'Yes' if a.internal_vent_covers_required else 'No' }}</dd></div>
-        <div><dt class="text-slate-700">Mechanical fans</dt><dd>{{ 'Yes' if a.internal_mechanical_fans_required else 'No' }}</dd></div>
+    <li class="rounded-md border border-brand-navy-pale bg-white p-4">
+      <p class="text-lg font-semibold text-brand-navy">{{ a.area_name }}</p>
+      <dl class="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
+        {{ ui.figure('Internal wall area', a.internal_insulation_m2 ~ ' m²') }}
       </dl>
-      {% if a.internal_insulation_notes %}<p class="mt-2 text-sm"><span class="text-slate-700">Notes:</span> {{ a.internal_insulation_notes }}</p>{% endif %}
+      <dl class="mt-3 divide-y divide-brand-navy-pale border-t border-brand-navy-pale text-sm sm:max-w-sm">
+        {{ ui.answer('Core vents', 'Yes' if a.internal_core_vents_required else 'No') }}
+        {{ ui.answer('Vent covers', 'Yes' if a.internal_vent_covers_required else 'No') }}
+        {{ ui.answer('Mechanical fans', 'Yes' if a.internal_mechanical_fans_required else 'No') }}
+      </dl>
+      {% if a.internal_insulation_notes %}<p class="mt-3 text-sm"><span class="text-brand-muted">Notes:</span> {{ a.internal_insulation_notes }}</p>{% endif %}
       {% if can_edit %}
       <div class="mt-3 flex flex-wrap gap-2">
         <a class="{{ ui.small }}" href="{{ url_for('edit_internal_area', area_id=a.internal_area_id) }}">Edit {{ a.area_name }}</a>
@@ -158,20 +166,20 @@
   </ul>
   {% if can_edit %}<p class="mt-3"><a class="{{ ui.small }}" href="{{ url_for('new_internal_area', measure_id=m.checklist_measure_id) }}">Add another wall section</a></p>{% endif %}
   {% else %}
-  <p class="mt-2 text-slate-700">No internal wall sections yet.</p>
+  <p class="mt-2 text-brand-muted">No internal wall sections yet.</p>
   {% if can_edit %}<p class="mt-3"><a class="{{ ui.secondary }}" href="{{ url_for('new_internal_area', measure_id=m.checklist_measure_id) }}">Fill in the internal wall section</a></p>{% endif %}
   {% endif %}
   {% endif %}
 
   {# 3. Photos last #}
   {% if m.applicability == 'Applicable' %}
-  <h3 class="mt-6 font-semibold">Photos</h3>
+  <h3 class="mt-6 font-semibold text-brand-navy">Photos</h3>
   {% if m.photos %}
   <ul class="mt-2 grid gap-4 sm:grid-cols-2">
     {% for p in m.photos %}
     <li>
       <figure>
-        <img class="w-full max-w-xs rounded-md border border-slate-300" src="{{ url_for('photo', photograph_id=p.photograph_id) }}" alt="{{ p.photo_caption or p.area_label or m.measure ~ ' photo' }}">
+        <img class="w-full max-w-xs rounded-md border border-brand-navy-pale" src="{{ url_for('photo', photograph_id=p.photograph_id) }}" alt="{{ p.photo_caption or p.area_label or m.measure ~ ' photo' }}">
         <figcaption class="mt-1 text-sm">{% if p.area_label %}<strong>{{ p.area_label }}</strong>{% endif %} {{ p.photo_caption or '' }}</figcaption>
       </figure>
       {% if can_edit %}
@@ -182,19 +190,19 @@
     </li>
     {% endfor %}
   </ul>
-  {% else %}<p class="mt-2 text-slate-700">No photos yet. At least one is needed before you submit.</p>{% endif %}
+  {% else %}<p class="mt-2 text-brand-muted">No photos yet. At least one is needed before you submit.</p>{% endif %}
 
   {% if can_edit %}
   {% set mid = m.checklist_measure_id %}
   {# Open when there's no photo yet; folded behind "Add another photo" once there is one. #}
   <details class="mt-4" {% if not m.photos %}open{% endif %}>
   <summary class="{{ ui.small }} w-fit cursor-pointer list-none [&::-webkit-details-marker]:hidden">{{ 'Add another photo' if m.photos else 'Add a photo' }}</summary>
-  <form method="post" action="{{ url_for('upload_photo', measure_id=mid) }}" enctype="multipart/form-data" autocomplete="off" class="mt-3 space-y-3 rounded-md border border-dashed border-slate-400 p-3">
+  <form method="post" action="{{ url_for('upload_photo', measure_id=mid) }}" enctype="multipart/form-data" autocomplete="off" class="mt-3 space-y-3 rounded-md border border-dashed border-brand-line p-3">
     <div>
       <label for="photo-{{ mid }}" class="{{ ui.label }}">Photo (JPG or PNG)</label>
       <input id="photo-{{ mid }}" name="photo" type="file" accept=".jpg,.jpeg,.png" required data-preview="preview-{{ mid }}"
-             class="mt-1 block w-full text-base file:mr-3 file:rounded-md file:border file:border-slate-500 file:bg-white file:px-4 file:py-2 file:font-medium {{ ui.focus }}">
-      <img id="preview-{{ mid }}" hidden alt="" class="mt-2 max-h-48 rounded-md border border-slate-300">
+             class="mt-1 block w-full text-base file:mr-3 file:rounded-md file:border file:border-brand-line file:text-brand-navy file:bg-white file:px-4 file:py-2 file:font-medium {{ ui.focus }}">
+      <img id="preview-{{ mid }}" hidden alt="" class="mt-2 max-h-48 rounded-md border border-brand-navy-pale">
     </div>
     <p class="{{ ui.help }}">Fill in the Section, the Caption, or both, so the photo says what it shows.</p>
     <div class="grid gap-3 sm:grid-cols-2">
@@ -225,11 +233,11 @@
 
 {% if can_edit %}
 <section class="{{ ui.card }}">
-  <p class="text-slate-700">Submit when every measure is marked Applicable or Not Applicable. Only Applicable measures need sections and photos, and each of their sections needs a photo of its own.</p>
+  <p class="text-brand-muted">Submit when every measure is marked Applicable or Not Applicable. Only Applicable measures need sections and photos, and each of their sections needs a photo of its own.</p>
   {# Week 6 re-score: ask before submitting, since the surveyor can't change it afterwards. #}
   <details class="mt-3">
     <summary class="{{ ui.primary }} w-fit cursor-pointer list-none [&::-webkit-details-marker]:hidden">Submit for review</summary>
-    <div class="mt-3 rounded-md border border-blue-700 bg-blue-50 p-4 text-blue-950">
+    <div class="mt-3 rounded-md border border-brand-navy bg-brand-navy-pale p-4 text-brand-navy">
       <p class="font-semibold">Submit {{ checklist.property_reference }} for review?</p>
       <p>You won't be able to change it until the Project Manager returns it.</p>
       <form method="post" action="{{ url_for('submit', checklist_id=checklist.checklist_id) }}" class="mt-3 flex flex-wrap items-center gap-4">
