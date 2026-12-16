@@ -501,6 +501,33 @@ This log is a graded part of CA2. It feeds the AI Fluency declaration (Delegatio
 - **Why:** it matched my prompt, nothing is pre-picked, and the field names and wording are unchanged.
 - **What I checked:** ran the tests on my computer (205 OK); restarted the app and looked at the checklist page and the section forms; compared before and after screenshots.
 - **Decisions the AI made that I did not specify:** shared pieces in _ui.html so the Yes/No code is written once; wall finish choices 3 per row instead of 5 on wider screens; help line in a pale navy panel and the page title no longer in a white card; photo upload and Submit confirm box in brand colours. It also spotted that the attic edit form shows "55.0" instead of "55" (not changed).
+- **Commit:** 1c4d7dd "UI redesign Phase 3: section forms in boxes, shared Yes/No style, clearer summaries, and AI log Entry 21"
+
+---
+
+### Entry 22: UI redesign Phase 4: collapsible measures and clearer wording (Week 8)
+
+- **Date:** 2026-12-16
+- **Tool:** Claude (Opus 5.5)
+- **Task (why I used AI here):** applying Phase 4 of the ChatGPT UI review: each measure on the checklist page as a box that opens and closes, and going back to the same measure after saving. Then rewording three messages I found clunky while testing it.
+- **Prompt 1 (verbatim):**
+
+  ```text
+  Phase 4: make each measure on the checklist page a collapsible box (details/summary) that shows the measure name and its Applicable/Not Applicable answer when closed. After saving or removing a section, uploading or deleting a photo, or changing applicability, take me back to that same measure, opened, instead of the top of the page.
+  ```
+
+- **Prompt 2 (sent with screenshots of the four messages; typos corrected):**
+
+  ```text
+  Clunky wording about adding a photo.  I'm not sure if I like the word "now" as shown in image. Maybe change to say that they should request the PM to return the completed survey to them if there are changes they really need to make. Otherwise the PM will decide.
+  ```
+
+  Claude suggested new wording for each; I replied "That's all ok."
+- **What it produced:** each measure in templates/checklist.html is now a box (details/summary) showing the measure name and its answer; app.py sends you back to that measure, opened, after saving, removing, uploading, deleting or changing applicability; the Done/Problem message shows inside that measure; Back and Cancel on the four section forms go to the measure too. New wording: "Each [attic / cavity wall / external wall / internal wall] section needs its own photo. Missing a photo: ... When you add a photo, pick its section in the Section box." (db.py); "(now: ...)" removed; Submit confirm now says "After this, only the Project Manager can send it back for changes. If you need to change something, ask them to return it to you." 4 new tests (209).
+- **Decision:** Accepted
+- **Why:** it matched my prompt, and I agreed the new wording before it was changed.
+- **What I checked:** ran the tests on my computer (209 OK); ran the app and tried saving, removing and adding photos; read the new messages.
+- **Decisions the AI made that I did not specify:** which measures start open (surveyor: any not marked yet; Project Manager: every Applicable one); moving the Done/Problem message into the opened measure so it isn't out of sight at the top; the answer as a small coloured label on each box (Not Assessed amber) with a ▾ arrow; removing the separate "Applicability:" line on the Project Manager's view because the box heading shows it. It also found that saving the attic edit form without changing anything is refused, because the area shows as "48.0" (not changed yet).
 - **Commit:** [after commit]
 
 ---

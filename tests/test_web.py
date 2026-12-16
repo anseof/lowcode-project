@@ -5,6 +5,7 @@ Skipped if Flask isn't installed. Run from the top folder:
 """
 import io
 import os
+import re
 import tempfile
 import unittest
 from html.parser import HTMLParser
@@ -263,7 +264,8 @@ class TestWeek6Redesign(WebTestCase):
         # With an area already added, it goes back to the checklist instead.
         db.add_attic_area(self.surveyor, attic, **GOOD_ATTIC)
         again = self.mark(attic, "Applicable")
-        self.assertTrue(again.headers["Location"].endswith(f"/checklists/{checklist}"))
+        self.assertTrue(again.headers["Location"].endswith(
+            f"/checklists/{checklist}?open={attic}#measure-{attic}"))
 
     def test_other_measures_say_the_next_step(self):
         # Every measure has an area form now (internal wall, 11 Dec), so the photo hint shows
@@ -277,7 +279,8 @@ class TestWeek6Redesign(WebTestCase):
         self.mark(internal, "Applicable")
         db.add_internal_area(self.surveyor, internal, **GOOD_INTERNAL)
         response = self.mark(internal, "Applicable")
-        self.assertTrue(response.headers["Location"].endswith(f"/checklists/{checklist}"))
+        self.assertTrue(response.headers["Location"].endswith(
+            f"/checklists/{checklist}?open={internal}#measure-{internal}"))
         self.assertIn(b"Next: add at least one photo", self.client.get(response.headers["Location"]).data)
 
     def test_photo_without_area_or_caption_refused_and_file_not_kept(self):
@@ -631,6 +634,73 @@ class TestInternalWallJourney(WebTestCase):
         self.as_surveyor()
         self.assertEqual(self.client.get("/internal/999/edit").status_code, 404)
         self.assertEqual(self.client.post("/internal/999/delete").status_code, 404)
+
+
+class TestWeek8Phase4(WebTestCase):
+    """Week 8, Phase 4: each measure is a box that opens and closes, and saving something
+    in a measure goes back to that measure, opened, with its message inside it."""
+
+    def back(self, checklist, measure):
+        return f"/checklists/{checklist}?open={measure}#measure-{measure}"
+
+    def is_open(self, page, measure):
+        return re.search(rf'<details id="measure-{measure}"[^>]*\bopen\b', page) is not None
+
+    def test_closed_box_shows_the_measure_and_its_answer(self):
+        self.as_surveyor()
+        checklist = self.start()
+        attic = self.measure_id(checklist)
+        page = self.client.get(f"/checklists/{checklist}").data.decode()
+        self.assertTrue(self.is_open(page, attic), "not marked yet, so it starts open")
+        self.client.post(f"/measures/{attic}/applicability", data={"applicability": "Not Applicable"})
+        page = self.client.get(f"/checklists/{checklist}").data.decode()
+        self.assertFalse(self.is_open(page, attic), "marked, so it starts closed")
+        summary = page.split(f'<details id="measure-{attic}"')[1].split("</summary>")[0]
+        self.assertIn("Attic Insulation", summary)
+        self.assertIn("Not Applicable", summary)
+
+    def test_saving_goes_back_to_the_same_measure_opened(self):
+        self.as_surveyor()
+        checklist = self.start()
+        attic = self.make_attic_applicable(checklist)
+        back = self.back(checklist, attic)
+        steps = [
+            lambda: self.client.post(f"/measures/{attic}/attic/new", data=GOOD_ATTIC),
+            lambda: self.client.post(f"/attic/{db.list_attic_areas(attic)[0]['attic_area_id']}/edit",
+                                     data=GOOD_ATTIC),
+            lambda: self.client.post(f"/measures/{attic}/photos", content_type="multipart/form-data",
+                                     data={"photo": (io.BytesIO(PNG), "a.png"), "photo_caption": "Hatch"}),
+            lambda: self.client.post(f"/photos/{db.list_photographs(attic)[0]['photograph_id']}/delete"),
+            lambda: self.client.post(f"/attic/{db.list_attic_areas(attic)[0]['attic_area_id']}/delete"),
+            lambda: self.client.post(f"/measures/{attic}/applicability",
+                                     data={"applicability": "Not Applicable"}),
+        ]
+        for number, step in enumerate(steps, 1):
+            with self.subTest(step=number):
+                response = step()
+                self.assertTrue(response.headers["Location"].endswith(back))
+                page = self.client.get(back).data.decode()
+                self.assertTrue(self.is_open(page, attic))
+                # The Done message is inside the attic box, not at the top out of sight.
+                self.assertGreater(page.index("<strong>Done:</strong>"),
+                                   page.index(f'<details id="measure-{attic}"'))
+
+    def test_section_form_links_go_back_to_the_measure(self):
+        self.as_surveyor()
+        checklist = self.start()
+        attic = self.make_attic_applicable(checklist)
+        page = self.client.get(f"/measures/{attic}/attic/new").data.decode()
+        self.assertEqual(page.count(f"?open={attic}#measure-{attic}"), 2, "Back and Cancel")
+
+    def test_project_manager_sees_applicable_measures_open(self):
+        checklist = self.start()
+        attic = self.make_attic_applicable(checklist)
+        cavity = self.measure_id(checklist, "Cavity Wall Insulation")
+        db.set_applicability(self.surveyor, cavity, "Not Applicable")
+        self.as_pm()
+        page = self.client.get(f"/checklists/{checklist}").data.decode()
+        self.assertTrue(self.is_open(page, attic))
+        self.assertFalse(self.is_open(page, cavity))
 
 
 if __name__ == "__main__":

@@ -205,8 +205,10 @@ def show_checklist(checklist_id):
     can_edit = (g.user["user_id"] == checklist["surveyor_id"]
                 and checklist["status"] in db.EDITABLE)
     can_review = (g.user["role"] == db.PROJECT_MANAGER and checklist["status"] == "Submitted")
+    # The measure to open after saving something in it (Week 8, Phase 4).
+    open_id = request.args.get("open", type=int)
     return render_template("checklist.html", checklist=checklist, measures=measures,
-                           can_edit=can_edit, can_review=can_review)
+                           can_edit=can_edit, can_review=can_review, open_id=open_id)
 
 
 def measure_or_404(checklist_measure_id):
@@ -216,11 +218,21 @@ def measure_or_404(checklist_measure_id):
     return measure
 
 
+def back_to_measure(measure):
+    """Back to the checklist with this measure's box open and scrolled to (Week 8, Phase 4).
+
+    ?open= tells the page which box to open; #measure- makes the browser scroll to it.
+    """
+    mid = measure["checklist_measure_id"]
+    return redirect(url_for("show_checklist", checklist_id=measure["checklist_id"],
+                            open=mid, _anchor=f"measure-{mid}"))
+
+
 @app.post("/measures/<int:measure_id>/applicability")
 @role_required(db.SURVEYOR)
 def set_applicability(measure_id):
     measure = measure_or_404(measure_id)
-    back = redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
+    back = back_to_measure(measure)
     choice = request.form.get("applicability")
     try:
         db.set_applicability(g.user["user_id"], measure_id, choice)
@@ -341,7 +353,7 @@ def new_attic_area(measure_id):
         if error is None:
             flash("Attic section added. Next: add a photo of the attic, "
                   "or add another section (e.g. an extension).", "success")
-            return redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
+            return back_to_measure(measure)
         flash(error, "error")
         return render_template("attic_form.html", form=request.form, measure=measure, area=None,
                                checklist=checklist), 400
@@ -363,7 +375,7 @@ def edit_attic_area(area_id):
             lambda **fields: db.update_attic_area(g.user["user_id"], area_id, **fields))
         if error is None:
             flash("Attic section saved.", "success")
-            return redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
+            return back_to_measure(measure)
         flash(error, "error")
         return render_template("attic_form.html", form=request.form, measure=measure, area=area,
                                checklist=checklist), 400
@@ -384,7 +396,7 @@ def delete_attic_area(area_id):
         flash("Attic section removed.", "success")
     except db.RuleError as error:
         flash(str(error), "error")
-    return redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
+    return back_to_measure(measure)
 
 
 # ---------------------------------------------------------------- cavity wall areas (Phase 2)
@@ -433,7 +445,7 @@ def new_cwi_area(measure_id):
         if error is None:
             flash("Cavity wall section added. Next: add a photo of that wall, "
                   "or add another wall section.", "success")
-            return redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
+            return back_to_measure(measure)
         flash(error, "error")
         return render_template("cavity_form.html", form=request.form, measure=measure, area=None,
                                checklist=checklist), 400
@@ -455,7 +467,7 @@ def edit_cwi_area(area_id):
             lambda **fields: db.update_cwi_area(g.user["user_id"], area_id, **fields))
         if error is None:
             flash("Cavity wall section saved.", "success")
-            return redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
+            return back_to_measure(measure)
         flash(error, "error")
         return render_template("cavity_form.html", form=request.form, measure=measure, area=area,
                                checklist=checklist), 400
@@ -476,7 +488,7 @@ def delete_cwi_area(area_id):
         flash("Cavity wall section removed.", "success")
     except db.RuleError as error:
         flash(str(error), "error")
-    return redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
+    return back_to_measure(measure)
 
 
 # ---------------------------------------------------------------- external wall areas (Phase 3)
@@ -527,7 +539,7 @@ def new_ewi_area(measure_id):
         if error is None:
             flash("External wall section added. Next: add a photo of that wall, "
                   "or add another wall section.", "success")
-            return redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
+            return back_to_measure(measure)
         flash(error, "error")
         return render_ewi_form(measure, None, request.form, 400)
     return render_ewi_form(measure, None, request.form)
@@ -546,7 +558,7 @@ def edit_ewi_area(area_id):
             lambda **fields: db.update_ewi_area(g.user["user_id"], area_id, **fields))
         if error is None:
             flash("External wall section saved.", "success")
-            return redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
+            return back_to_measure(measure)
         flash(error, "error")
         return render_ewi_form(measure, area, request.form, 400)
     form = {k: ("" if v is None else str(v)) for k, v in area.items()}
@@ -565,7 +577,7 @@ def delete_ewi_area(area_id):
         flash("External wall section removed.", "success")
     except db.RuleError as error:
         flash(str(error), "error")
-    return redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
+    return back_to_measure(measure)
 
 
 # ---------------------------------------------------------------- internal wall areas (Phase 3)
@@ -616,7 +628,7 @@ def new_internal_area(measure_id):
         if error is None:
             flash("Internal wall section added. Next: add a photo of that wall, "
                   "or add another wall section.", "success")
-            return redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
+            return back_to_measure(measure)
         flash(error, "error")
         return render_internal_form(measure, None, request.form, 400)
     return render_internal_form(measure, None, request.form)
@@ -635,7 +647,7 @@ def edit_internal_area(area_id):
             lambda **fields: db.update_internal_area(g.user["user_id"], area_id, **fields))
         if error is None:
             flash("Internal wall section saved.", "success")
-            return redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
+            return back_to_measure(measure)
         flash(error, "error")
         return render_internal_form(measure, area, request.form, 400)
     form = {k: ("" if v is None else str(v)) for k, v in area.items()}
@@ -654,7 +666,7 @@ def delete_internal_area(area_id):
         flash("Internal wall section removed.", "success")
     except db.RuleError as error:
         flash(str(error), "error")
-    return redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
+    return back_to_measure(measure)
 
 
 # ---------------------------------------------------------------- photos
@@ -663,7 +675,7 @@ def delete_internal_area(area_id):
 @role_required(db.SURVEYOR)
 def upload_photo(measure_id):
     measure = measure_or_404(measure_id)
-    back = redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
+    back = back_to_measure(measure)
     upload = request.files.get("photo")
     extension = (upload.filename.rsplit(".", 1)[-1].lower()
                  if upload and "." in upload.filename else "")
@@ -710,7 +722,7 @@ def delete_photo(photograph_id):
         if os.path.exists(path):
             os.remove(path)
         flash("Photo deleted.", "success")
-    return redirect(url_for("show_checklist", checklist_id=measure["checklist_id"]))
+    return back_to_measure(measure)
 
 
 @app.get("/photos/<int:photograph_id>")

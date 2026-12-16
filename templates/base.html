@@ -35,13 +35,7 @@
   </div>
 </header>
 <main class="mx-auto max-w-4xl px-4 py-6">
-  {% for category, message in get_flashed_messages(with_categories=true) %}
-    {% if category == 'error' %}
-    <p class="mb-6 rounded-md border-l-8 border-red-700 bg-red-50 p-4 text-lg text-red-950" role="alert"><strong>Problem:</strong> {{ message }}</p>
-    {% else %}
-    <p class="mb-6 rounded-md border-l-8 border-green-700 bg-green-50 p-4 text-lg text-green-950" role="status"><strong>Done:</strong> {{ message }}</p>
-    {% endif %}
-  {% endfor %}
+  {% block flashes %}{{ ui.flashes() }}{% endblock %}
   {% block content %}{% endblock %}
 </main>
 <footer class="mx-auto max-w-4xl px-4 pb-8 text-sm text-brand-muted">Modelled on a real retrofit inspection process. All names, addresses and photos are invented.</footer>

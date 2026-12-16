@@ -172,7 +172,7 @@ class TestRule5SubmitRule(DatabaseTestCase):
                           db_path=self.db_path)  # a photo, but not labelled Extension
         with self.assertRaises(db.RuleError) as caught:
             db.submit_checklist(self.surveyor, checklist, db_path=self.db_path)
-        self.assertIn("Still to do: Extension.", str(caught.exception))
+        self.assertIn("Missing a photo: Extension.", str(caught.exception))
         db.add_photograph(self.surveyor, attic, "photos/ext.jpg", area_label="Extension",
                           db_path=self.db_path)
         self.assertTrue(db.submit_checklist(self.surveyor, checklist, db_path=self.db_path))
@@ -191,7 +191,7 @@ class TestRule5SubmitRule(DatabaseTestCase):
                               **{**GOOD_ATTIC, "area_name": name})
         with self.assertRaises(db.RuleError) as caught:
             db.submit_checklist(self.surveyor, checklist, db_path=self.db_path)
-        self.assertIn("Still to do: Main attic, Extension.", str(caught.exception))
+        self.assertIn("Missing a photo: Main attic, Extension.", str(caught.exception))
 
 
 class TestRule6AreasOnlyUnderMatchingApplicableMeasure(DatabaseTestCase):
@@ -474,12 +474,12 @@ class TestCavityWallAreas(DatabaseTestCase):
                             **{**GOOD_CAVITY, "area_name": name})
         with self.assertRaises(db.RuleError) as caught:
             db.submit_checklist(self.surveyor, checklist, db_path=self.db_path)
-        self.assertIn("Still to do: Front elevation, Rear elevation.", str(caught.exception))
+        self.assertIn("Missing a photo: Front elevation, Rear elevation.", str(caught.exception))
         db.add_photograph(self.surveyor, cavity, "photos/front.jpg", area_label="Front elevation",
                           db_path=self.db_path)
         with self.assertRaises(db.RuleError) as caught:
             db.submit_checklist(self.surveyor, checklist, db_path=self.db_path)
-        self.assertIn("Still to do: Rear elevation.", str(caught.exception))
+        self.assertIn("Missing a photo: Rear elevation.", str(caught.exception))
         db.add_photograph(self.surveyor, cavity, "photos/rear.jpg", area_label="Rear elevation",
                           db_path=self.db_path)
         self.assertTrue(db.submit_checklist(self.surveyor, checklist, db_path=self.db_path))
@@ -618,13 +618,13 @@ class TestExternalWallAreas(DatabaseTestCase):
                             **{**GOOD_EWI, "area_name": name})
         with self.assertRaises(db.RuleError) as caught:
             db.submit_checklist(self.surveyor, checklist, db_path=self.db_path)
-        self.assertIn("each external wall section", str(caught.exception))
-        self.assertIn("Still to do: Front elevation, Rear extension.", str(caught.exception))
+        self.assertIn("Each external wall section", str(caught.exception))
+        self.assertIn("Missing a photo: Front elevation, Rear extension.", str(caught.exception))
         db.add_photograph(self.surveyor, ewi, "photos/front.jpg", area_label="Front elevation",
                           db_path=self.db_path)
         with self.assertRaises(db.RuleError) as caught:
             db.submit_checklist(self.surveyor, checklist, db_path=self.db_path)
-        self.assertIn("Still to do: Rear extension.", str(caught.exception))
+        self.assertIn("Missing a photo: Rear extension.", str(caught.exception))
         db.add_photograph(self.surveyor, ewi, "photos/rear.jpg", area_label="Rear extension",
                           db_path=self.db_path)
         self.assertTrue(db.submit_checklist(self.surveyor, checklist, db_path=self.db_path))
@@ -733,13 +733,13 @@ class TestInternalWallAreas(DatabaseTestCase):
                                  **{**GOOD_INTERNAL, "area_name": name})
         with self.assertRaises(db.RuleError) as caught:
             db.submit_checklist(self.surveyor, checklist, db_path=self.db_path)
-        self.assertIn("each internal wall section", str(caught.exception))
-        self.assertIn("Still to do: Back bedroom, Kitchen.", str(caught.exception))
+        self.assertIn("Each internal wall section", str(caught.exception))
+        self.assertIn("Missing a photo: Back bedroom, Kitchen.", str(caught.exception))
         db.add_photograph(self.surveyor, internal, "photos/bedroom.jpg", area_label="Back bedroom",
                           db_path=self.db_path)
         with self.assertRaises(db.RuleError) as caught:
             db.submit_checklist(self.surveyor, checklist, db_path=self.db_path)
-        self.assertIn("Still to do: Kitchen.", str(caught.exception))
+        self.assertIn("Missing a photo: Kitchen.", str(caught.exception))
         db.add_photograph(self.surveyor, internal, "photos/kitchen.jpg", area_label="Kitchen",
                           db_path=self.db_path)
         self.assertTrue(db.submit_checklist(self.surveyor, checklist, db_path=self.db_path))

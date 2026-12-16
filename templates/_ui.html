@@ -58,6 +58,27 @@
 <div class="flex justify-between gap-4 py-1.5"><dt class="text-brand-muted">{{ name }}</dt><dd class="font-semibold text-brand-ink">{{ value }}</dd></div>
 {%- endmacro %}
 
+{#- "Done:" and "Problem:" messages. Normally at the top of the page; the checklist page shows
+    them inside the measure it has just opened instead, so they're on screen (Week 8, Phase 4). -#}
+{% macro flashes() -%}
+{% for category, message in get_flashed_messages(with_categories=true) %}
+  {% if category == 'error' %}
+  <p class="mb-6 rounded-md border-l-8 border-red-700 bg-red-50 p-4 text-lg text-red-950" role="alert"><strong>Problem:</strong> {{ message }}</p>
+  {% else %}
+  <p class="mb-6 rounded-md border-l-8 border-green-700 bg-green-50 p-4 text-lg text-green-950" role="status"><strong>Done:</strong> {{ message }}</p>
+  {% endif %}
+{% endfor %}
+{%- endmacro %}
+
+{#- A measure's answer, shown on its closed box (Week 8, Phase 4). The word does the work. -#}
+{% macro applicability(value) -%}
+{%- set colours = {
+    "Applicable": "bg-brand-teal-pale text-brand-navy border-brand-navy",
+    "Not Applicable": "bg-white text-brand-ink border-brand-line",
+} -%}
+<span class="inline-block whitespace-nowrap rounded-full border px-3 py-0.5 text-sm font-semibold {{ colours.get(value, 'bg-amber-50 text-amber-950 border-amber-700') }}">{{ value }}</span>
+{%- endmacro %}
+
 {#- Status pill: the colour helps, the word does the work (spec: colour is never the only signal). -#}
 {#- more=True adds a › to show the pill opens something (Week 8, property cards). -#}
 {% macro pill(status, more=False) -%}

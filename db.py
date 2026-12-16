@@ -924,8 +924,9 @@ def submit_checklist(surveyor_id, checklist_id, db_path=None):
             "ORDER BY a.attic_area_id",
             (checklist_id,))]
         if area_without_photo:
-            raise RuleError("Add a photo of each attic section, with that section picked as the "
-                            "photo's Section. Still to do: " + ", ".join(area_without_photo) + ".")
+            raise RuleError("Each attic section needs its own photo. Missing a photo: "
+                            + ", ".join(area_without_photo) + ". When you add a photo, pick its section "
+                            "in the Section box.")
         # Phase 2: the same two checks for cavity walls (Seona, 10 Dec).
         cavity_without_area = conn.execute(
             "SELECT 1 FROM checklist_measure AS m "
@@ -947,8 +948,9 @@ def submit_checklist(surveyor_id, checklist_id, db_path=None):
             "ORDER BY w.cwi_area_id",
             (checklist_id,))]
         if wall_without_photo:
-            raise RuleError("Add a photo of each cavity wall section, with that section picked as the "
-                            "photo's Section. Still to do: " + ", ".join(wall_without_photo) + ".")
+            raise RuleError("Each cavity wall section needs its own photo. Missing a photo: "
+                            + ", ".join(wall_without_photo) + ". When you add a photo, pick its section "
+                            "in the Section box.")
         # Phase 3: the same two checks for external walls (Seona, 10 Dec).
         ewi_without_area = conn.execute(
             "SELECT 1 FROM checklist_measure AS m "
@@ -970,9 +972,9 @@ def submit_checklist(surveyor_id, checklist_id, db_path=None):
             "ORDER BY e.ewi_area_id",
             (checklist_id,))]
         if external_without_photo:
-            raise RuleError("Add a photo of each external wall section, with that section picked as "
-                            "the photo's Section. Still to do: "
-                            + ", ".join(external_without_photo) + ".")
+            raise RuleError("Each external wall section needs its own photo. Missing a photo: "
+                            + ", ".join(external_without_photo) + ". When you add a photo, pick its section "
+                            "in the Section box.")
         # Phase 3: the same two checks for internal walls (Seona, 11 Dec).
         internal_without_area = conn.execute(
             "SELECT 1 FROM checklist_measure AS m "
@@ -994,9 +996,9 @@ def submit_checklist(surveyor_id, checklist_id, db_path=None):
             "ORDER BY i.internal_area_id",
             (checklist_id,))]
         if inside_without_photo:
-            raise RuleError("Add a photo of each internal wall section, with that section picked as "
-                            "the photo's Section. Still to do: "
-                            + ", ".join(inside_without_photo) + ".")
+            raise RuleError("Each internal wall section needs its own photo. Missing a photo: "
+                            + ", ".join(inside_without_photo) + ". When you add a photo, pick its section "
+                            "in the Section box.")
         conn.execute(
             "UPDATE house_checklist SET status = 'Submitted' WHERE checklist_id = ?",
             (checklist_id,),

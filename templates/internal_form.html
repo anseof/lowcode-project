@@ -2,7 +2,7 @@
 {% import "_ui.html" as ui %}
 {% block title %}Internal wall section{% endblock %}
 {% block content %}
-<p class="mb-4"><a class="{{ ui.link }}" href="{{ url_for('show_checklist', checklist_id=measure.checklist_id) }}">← Back to the checklist</a></p>
+<p class="mb-4"><a class="{{ ui.link }}" href="{{ url_for('show_checklist', checklist_id=measure.checklist_id, open=measure.checklist_measure_id, _anchor='measure-' ~ measure.checklist_measure_id) }}">← Back to the checklist</a></p>
 <div>
 <p class="text-sm font-medium text-brand-muted">{{ checklist.property_reference }} · {{ checklist.inspection_type }} checklist</p>
 <p class="text-sm text-brand-muted">{{ checklist.address }}</p>
@@ -44,7 +44,7 @@
 
     <div class="flex flex-wrap items-center gap-4">
       <button type="submit" class="{{ ui.primary }}">Save internal wall section</button>
-      <a class="{{ ui.link }}" href="{{ url_for('show_checklist', checklist_id=measure.checklist_id) }}">Cancel</a>
+      <a class="{{ ui.link }}" href="{{ url_for('show_checklist', checklist_id=measure.checklist_id, open=measure.checklist_measure_id, _anchor='measure-' ~ measure.checklist_measure_id) }}">Cancel</a>
     </div>
 </form>
 {% endblock %}
